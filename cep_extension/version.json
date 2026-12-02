@@ -1,17 +1,17 @@
 {
-    "version":  "3.1.5",
+    "version":  "3.1.7",
     "notes":  [
-                  "Tự động trích xuất link thật từ Google Sheets Smart Chip YouTube \u0026 Hyperlink ẩn (không còn lỗi Thiếu Source hoặc mã file)",
-                  "Phát hiện link YouTube (kể cả link thiếu https://) ở bất kỳ cột nào trên dòng sẽ tự động tải \u0026 cắt tương tự Envato"
+                  "Tách Nhận diện cột, Source Voice Off (A3) và Copy cắt gọn file nặng ra tab Tuỳ chọn nhanh riêng bên ngoài Cấu hình dựng",
+                  "Đặt mặc định tắt tính năng Copy cắt gọn theo Timecode (File nặng)"
               ],
     "files":  [
                   {
                       "path":  "index.html",
-                      "sha256":  "c1a3056dde104f51959b3f6e69f33b20e31b97d68d6c0a205196924f31cb742b"
+                      "sha256":  "8397a8f195ab6448ad1f0703ce61adc629306abf62f8b7bc3fa1a3388ead9f31"
                   },
                   {
                       "path":  "css/style.css",
-                      "sha256":  "cd4f4ca4e81f8de3e93a93d681d031597e18ea9f585514bc789f58ca47882089"
+                      "sha256":  "1e30c1dd9162e36663e406fe05eca60e39ae300201408754fab25b1e0ce26002"
                   },
                   {
                       "path":  "js/CSInterface.js",
@@ -23,15 +23,15 @@
                   },
                   {
                       "path":  "js/app.js",
-                      "sha256":  "61279cc9b07d7df1d0f502d011d4af8ed762c4d14069066f66602a614420f80e"
+                      "sha256":  "c24ea79bd83b9e347ba5ba839fdfc634985cfac38b6e5d77d002bf20fda74bb6"
                   },
                   {
                       "path":  "jsx/hostscript.jsx",
-                      "sha256":  "eaa8e10fd4f08d1c7d0a45edd1a158ae9c1db5ed4bf9a11a185c51188b1f4586"
+                      "sha256":  "72c65bcdb330e1fbeb6a3054608185a4f6dfa8134cec07a00dcc08215a13e1ea"
                   },
                   {
                       "path":  "backend/server.js",
-                      "sha256":  "47c89e8b32f3967b559bbaa3588ee3a7be8c08b30b3ac37881af29a07c76d667"
+                      "sha256":  "1007a1664c3ba9081567a9daf6ef76e6ea52a806bdbb6ceb9652f9ebbb10fff1"
                   },
                   {
                       "path":  "sound/done.mp3",

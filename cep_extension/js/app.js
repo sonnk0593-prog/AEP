@@ -20,7 +20,7 @@ var csInterface = new CSInterface();
 // Badge trên header và tiêu đề Changelog đều lấy từ đây, không ghi tay trong HTML.
 // Định dạng: MAJOR.MINOR.PATCH - MAJOR = đổi dòng sản phẩm (V2 -> V3).
 // ============================================================================
-var APP_VERSION = "3.1.5";
+var APP_VERSION = "3.1.7";
 
 // Nhãn ngắn hiển thị trên badge: "2.0.0" -> "V2"
 function versionMajorLabel(v) { return "V" + String(v).split(".")[0]; }
@@ -102,16 +102,16 @@ var state = {
     colMode: "auto",   // "auto" = tool tự nhận diện cột | "manual" = người dùng tự chọn cột
     copyPlan: null,    // { totalBytes, doneBytes } — biết trước tổng dung lượng (luồng Copy & Relink)
     copiedBytes: 0     // tổng byte đã copy xong trong phiên (luồng Import, không biết trước tổng)
-    ,checkProgressTimer: null
-    ,checkProgressStarted: 0
-    ,checkCancelled: false
-    ,checkInProgress: false
-    ,envatoFiles: {}
-    ,youtubeFiles: {}
-    ,footageFolderPath: ""
-    ,mediaTypeEnabled: { nas: true, envato: true, youtube: true }
-    ,convertedFiles: {}
-    ,trimmedFiles: {}
+    , checkProgressTimer: null
+    , checkProgressStarted: 0
+    , checkCancelled: false
+    , checkInProgress: false
+    , envatoFiles: {}
+    , youtubeFiles: {}
+    , footageFolderPath: ""
+    , mediaTypeEnabled: { nas: true, envato: true, youtube: true }
+    , convertedFiles: {}
+    , trimmedFiles: {}
 };
 
 // =========================================================================
@@ -119,13 +119,13 @@ var state = {
 // =========================================================================
 var GeminiAPI = (function () {
     var GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent";
-    var LS_KEY_APIKEY   = "autoimportcut_v2_gemini_key";
+    var LS_KEY_APIKEY = "autoimportcut_v2_gemini_key";
 
     function getKey() {
         try { return localStorage.getItem(LS_KEY_APIKEY) || ""; } catch (e) { return ""; }
     }
     function saveKey(k) {
-        try { localStorage.setItem(LS_KEY_APIKEY, k); } catch (e) {}
+        try { localStorage.setItem(LS_KEY_APIKEY, k); } catch (e) { }
     }
     function hasKey() { return getKey().length > 10; }
 
@@ -243,12 +243,15 @@ var GeminiAPI = (function () {
     }
 
     function normalizeScript(csvContent, cols) {
+        var voInfo = (cols.voCodeCol !== undefined && cols.voCodeCol !== -1)
+            ? (", voSource=" + cols.voSourceCol + ", voCode=" + cols.voCodeCol + ", voTime=" + cols.voTimeCol)
+            : "";
         var prompt =
             "Bạn là bộ chuẩn hóa kịch bản dựng video Premiere Pro. Dữ liệu CSV bên dưới có thể có nhiều dòng trong một ô. " +
             "Các cột được xác định bằng index 0-based: source=" + cols.sourceCol + ", code=" + cols.codeCol + ", time=" + cols.timeCol +
-            ", tramSource=" + cols.tramSourceCol + ", tramCode=" + cols.tramCodeCol + ", tramTime=" + cols.tramTimeCol + ".\n\n" +
+            ", tramSource=" + cols.tramSourceCol + ", tramCode=" + cols.tramCodeCol + ", tramTime=" + cols.tramTimeCol + voInfo + ".\n\n" +
             "Nhiệm vụ: trả về JSON thuần túy là mảng các thay đổi, mỗi phần tử có rowIndex (index dòng CSV), " +
-            "và chỉ các trường cần sửa: source, code, time, tramSource, tramCode, tramTime.\n" +
+            "và chỉ các trường cần sửa: source, code, time, tramSource, tramCode, tramTime, voSource, voCode, voTime.\n" +
             "Quy tắc timecode:\n" +
             "- 'đầu', 'từ đầu', 'bắt đầu' là mốc 00:00.\n" +
             "- 'hết', 'cuối', 'đến hết', 'đến cuối' là mốc END, không tự đoán số giây. " +
@@ -326,13 +329,14 @@ var dom = {
     envStatusDot: document.getElementById("envStatusDot"),
     envStatusText: document.getElementById("envStatusText"),
     seqInfoText: document.getElementById("seqInfoText"),
-    
+
     // Google Sheets URL
     txtGSheetUrl: document.getElementById("txtGSheetUrl"),
-    
+
     // Config
     chkCopy: document.getElementById("chkCopy"),
     chkSmartTrimCopy: document.getElementById("chkSmartTrimCopy"),
+    smartTrimDetails: document.getElementById("smartTrimDetails"),
     txtTrimThresholdGB: document.getElementById("txtTrimThresholdGB"),
     txtTrimPadSec: document.getElementById("txtTrimPadSec"),
     chkTram: document.getElementById("chkTram"),
@@ -359,14 +363,19 @@ var dom = {
     selTramFolder: document.getElementById("selTramFolder"),
     selTramCode: document.getElementById("selTramCode"),
     selTramTime: document.getElementById("selTramTime"),
-    
+    chkVoiceOff: document.getElementById("chkVoiceOff"),
+    voColsRow: document.getElementById("voColsRow"),
+    selVoFolder: document.getElementById("selVoFolder"),
+    selVoCode: document.getElementById("selVoCode"),
+    selVoTime: document.getElementById("selVoTime"),
+
     // Controls
     btnLoadCheck: document.getElementById("btnLoadCheck"),
     btnStart: document.getElementById("btnStart"),
     btnCancel: document.getElementById("btnCancel"),
     btnCopyRelink: document.getElementById("btnCopyRelink"),
     relinkLabel: document.getElementById("relinkLabel"),
-    
+
     // Progress
     progressCard: document.getElementById("progressCard"),
     copyProgressRow: document.getElementById("copyProgressRow"),
@@ -397,13 +406,13 @@ var dom = {
     progressPercent: document.getElementById("progressPercent"),
     progressStepText: document.getElementById("progressStepText"),
     currentActionText: document.getElementById("currentActionText"),
-    
+
     // Stats
     statClips: document.getElementById("statClips"),
     statCopied: document.getElementById("statCopied"),
     statWarning: document.getElementById("statWarning"),
     statError: document.getElementById("statError"),
-    
+
     // Logs
     logList: document.getElementById("logList"),
     filterBtns: document.querySelectorAll(".filter-btn"),
@@ -428,13 +437,15 @@ var dom = {
     btnExportXml: document.getElementById("btnExportXml"),
     btnOpenXmlDir: document.getElementById("btnOpenXmlDir"),
     mediaCheckPanel: document.getElementById("mediaCheckPanel")
-    ,mediaCheckSummary: document.getElementById("mediaCheckSummary")
-    ,mediaCheckList: document.getElementById("mediaCheckList")
-    ,mediaCheckClose: document.getElementById("mediaCheckClose")
-    ,mediaCheckStart: document.getElementById("mediaCheckStart")
-    ,logToggle: document.getElementById("logToggle")
-    ,configCard: document.getElementById("configCard")
-    ,configToggle: document.getElementById("configToggle")
+    , mediaCheckSummary: document.getElementById("mediaCheckSummary")
+    , mediaCheckList: document.getElementById("mediaCheckList")
+    , mediaCheckClose: document.getElementById("mediaCheckClose")
+    , mediaCheckStart: document.getElementById("mediaCheckStart")
+    , logToggle: document.getElementById("logToggle")
+    , configCard: document.getElementById("configCard")
+    , configToggle: document.getElementById("configToggle")
+    , quickOptionsCard: document.getElementById("quickOptionsCard")
+    , quickOptionsToggle: document.getElementById("quickOptionsToggle")
 };
 
 // =========================================================================
@@ -451,21 +462,21 @@ var CopyMonitor = (function () {
     }
 
     function readText(path) {
-        if (nodeFs) { try { return nodeFs.readFileSync(path, "utf8"); } catch (e) {} }
+        if (nodeFs) { try { return nodeFs.readFileSync(path, "utf8"); } catch (e) { } }
         var c = cepFs();
-        if (c && c.readFile) { try { var r = c.readFile(path); if (r && r.err === 0) return r.data; } catch (e2) {} }
+        if (c && c.readFile) { try { var r = c.readFile(path); if (r && r.err === 0) return r.data; } catch (e2) { } }
         return null;
     }
     function sizeOf(path) {
-        if (nodeFs) { try { return nodeFs.statSync(path).size; } catch (e) {} }
+        if (nodeFs) { try { return nodeFs.statSync(path).size; } catch (e) { } }
         var c = cepFs();
-        if (c && c.stat) { try { var r = c.stat(path); if (r && r.err === 0 && r.data) return r.data.size; } catch (e2) {} }
+        if (c && c.stat) { try { var r = c.stat(path); if (r && r.err === 0 && r.data) return r.data.size; } catch (e2) { } }
         return -1;
     }
     function removeFile(path) {
-        if (nodeFs) { try { nodeFs.unlinkSync(path); return; } catch (e) {} }
+        if (nodeFs) { try { nodeFs.unlinkSync(path); return; } catch (e) { } }
         var c = cepFs();
-        if (c && c.deleteFile) { try { c.deleteFile(path); } catch (e2) {} }
+        if (c && c.deleteFile) { try { c.deleteFile(path); } catch (e2) { } }
     }
     function hasFsAccess() { return !!nodeFs || !!cepFs(); }
 
@@ -579,8 +590,10 @@ var CopyMonitor = (function () {
     function engineName() { return nodeFs ? "Node.js" : (cepFs() ? "CEP fs" : "không có"); }
     function getProgressPath() { return progressPath; }
 
-    return { setProgressPath: setProgressPath, start: start, stop: stop,
-             diagnose: diagnose, engineName: engineName, getProgressPath: getProgressPath };
+    return {
+        setProgressPath: setProgressPath, start: start, stop: stop,
+        diagnose: diagnose, engineName: engineName, getProgressPath: getProgressPath
+    };
 })();
 
 /**
@@ -594,13 +607,13 @@ var FastCopy = (function () {
     var nodeFs = null, nodePath = null, nodeCp = null;
     try {
         var req = (typeof require === "function") ? require :
-                  (window.cep_node && window.cep_node.require ? window.cep_node.require : null);
+            (window.cep_node && window.cep_node.require ? window.cep_node.require : null);
         if (req) {
             nodeFs = req("fs");
             nodePath = req("path");
             nodeCp = req("child_process");
         }
-    } catch (e) {}
+    } catch (e) { }
 
     var activeProc = null;
     var activeDestPath = "";
@@ -631,14 +644,14 @@ var FastCopy = (function () {
         cancelled = true;
         if (activeProc) {
             var pid = activeProc.pid;
-            try { activeProc.kill(); } catch (e1) {}
+            try { activeProc.kill(); } catch (e1) { }
             if (pid && nodeCp) {
-                try { nodeCp.spawn("taskkill.exe", ["/PID", String(pid), "/T", "/F"], { windowsHide: true }); } catch (e2) {}
+                try { nodeCp.spawn("taskkill.exe", ["/PID", String(pid), "/T", "/F"], { windowsHide: true }); } catch (e2) { }
             }
             activeProc = null;
         }
         if (activeDestPath && nodeFs) {
-            try { if (nodeFs.existsSync(activeDestPath)) nodeFs.unlinkSync(activeDestPath); } catch (e3) {}
+            try { if (nodeFs.existsSync(activeDestPath)) nodeFs.unlinkSync(activeDestPath); } catch (e3) { }
             activeDestPath = "";
         }
         hideCopyProgress();
@@ -673,7 +686,7 @@ var FastCopy = (function () {
 
         try {
             if (!nodeFs.existsSync(dstDir)) nodeFs.mkdirSync(dstDir, { recursive: true });
-        } catch (eMk) {}
+        } catch (eMk) { }
 
         var startTime = Date.now();
         var lastTime = startTime;
@@ -691,7 +704,7 @@ var FastCopy = (function () {
                 nodeFs.copyFile(srcWin, dstWin, function (err) {
                     activeDestPath = "";
                     if (cancelled) {
-                        try { if (nodeFs.existsSync(dstWin)) nodeFs.unlinkSync(dstWin); } catch (eU) {}
+                        try { if (nodeFs.existsSync(dstWin)) nodeFs.unlinkSync(dstWin); } catch (eU) { }
                         hideCopyProgress();
                         cb({ ok: false, cancelled: true, error: "Đã huỷ" });
                         return;
@@ -775,7 +788,7 @@ var FastCopy = (function () {
             finished = true;
             activeProc = null;
             if (cancelled) {
-                try { if (nodeFs.existsSync(dstWin)) nodeFs.unlinkSync(dstWin); } catch (eU) {}
+                try { if (nodeFs.existsSync(dstWin)) nodeFs.unlinkSync(dstWin); } catch (eU) { }
                 activeDestPath = "";
                 hideCopyProgress();
                 cb({ ok: false, cancelled: true, error: "Đã huỷ" });
@@ -855,7 +868,7 @@ var EnvatoDownloader = (function () {
     var nodeFs = null, nodePath = null, nodeCp = null, nodeHttp = null, nodeCrypto = null;
     try {
         var req = (typeof require === "function") ? require :
-                  (window.cep_node && window.cep_node.require ? window.cep_node.require : null);
+            (window.cep_node && window.cep_node.require ? window.cep_node.require : null);
         if (req) {
             nodeFs = req("fs");
             nodePath = req("path");
@@ -863,7 +876,7 @@ var EnvatoDownloader = (function () {
             nodeHttp = req("http");
             nodeCrypto = req("crypto");
         }
-    } catch (e) {}
+    } catch (e) { }
 
     var DEBUG_PORT = 9296;
     var LS_ENVATO_AUTH = "autoimportcut_v2_envato_auth";
@@ -880,7 +893,7 @@ var EnvatoDownloader = (function () {
     try {
         loggedInState = (localStorage.getItem(LS_ENVATO_AUTH) === "1");
         loggedInUser = localStorage.getItem(LS_ENVATO_USER) || "";
-    } catch (eLs) {}
+    } catch (eLs) { }
 
     function isAvailable() {
         return !!(nodeFs && nodePath && nodeCp && nodeHttp && nodeCrypto && findBrowserExe());
@@ -912,10 +925,10 @@ var EnvatoDownloader = (function () {
                 nodeFs.mkdirSync(dir, { recursive: true });
                 var v2Dir = nodePath.join(base, "AutoImportCutV2", "EnvatoBrowserProfile");
                 if (nodeFs.existsSync(v2Dir) && nodeCp && typeof nodeCp.spawnSync === "function") {
-                    try { nodeCp.spawnSync("robocopy.exe", [v2Dir, dir, "/E", "/R:0", "/W:0", "/NFL", "/NDL", "/NJH", "/NJS"], { windowsHide: true, timeout: 8000 }); } catch (eCp) {}
+                    try { nodeCp.spawnSync("robocopy.exe", [v2Dir, dir, "/E", "/R:0", "/W:0", "/NFL", "/NDL", "/NJH", "/NJS"], { windowsHide: true, timeout: 8000 }); } catch (eCp) { }
                 }
             }
-        } catch (e) {}
+        } catch (e) { }
         return dir;
     }
 
@@ -930,7 +943,7 @@ var EnvatoDownloader = (function () {
                 localStorage.removeItem(LS_ENVATO_AUTH);
                 localStorage.removeItem(LS_ENVATO_USER);
             }
-        } catch (e) {}
+        } catch (e) { }
         updateEnvatoAuthUI();
     }
 
@@ -952,7 +965,7 @@ var EnvatoDownloader = (function () {
             if (nodeFs.existsSync(p)) {
                 return JSON.parse(nodeFs.readFileSync(p, "utf8")) || {};
             }
-        } catch (e) {}
+        } catch (e) { }
         return {};
     }
 
@@ -963,7 +976,7 @@ var EnvatoDownloader = (function () {
             mapUpdater(map);
             var p = nodePath.join(footageDir, ".envato_cache.json");
             nodeFs.writeFileSync(p, JSON.stringify(map, null, 2), "utf8");
-        } catch (e) {}
+        } catch (e) { }
     }
 
     function statFileSize(p) {
@@ -1012,7 +1025,7 @@ var EnvatoDownloader = (function () {
             });
             req.on("error", function (err) { finish(err, null); });
             req.setTimeout(timeoutMs || 2000, function () {
-                try { req.destroy(); } catch (eD) {}
+                try { req.destroy(); } catch (eD) { }
                 finish(new Error("Timeout"), null);
             });
         } catch (e) {
@@ -1220,7 +1233,7 @@ var EnvatoDownloader = (function () {
                 for (var i = 0; i < len; i++) {
                     masked[i] = payloadBuf[i] ^ mask[i & 3];
                 }
-                try { socket.write(Buffer.concat([header, masked])); } catch (eW) {}
+                try { socket.write(Buffer.concat([header, masked])); } catch (eW) { }
             }
 
             socket.on("data", function (chunk) {
@@ -1253,14 +1266,14 @@ var EnvatoDownloader = (function () {
 
                     if (opcode === 0x08) {
                         closed = true;
-                        try { socket.end(); } catch (eC) {}
+                        try { socket.end(); } catch (eC) { }
                         return;
                     } else if (opcode === 0x09) {
                         sendFrame(0x0a, dataBuf);
                     } else if (opcode === 0x01) {
                         var txt = dataBuf.toString("utf8");
                         var msg = null;
-                        try { msg = JSON.parse(txt); } catch (eJ) {}
+                        try { msg = JSON.parse(txt); } catch (eJ) { }
                         if (msg) {
                             if (msg.id && pending[msg.id]) {
                                 var pCb = pending[msg.id];
@@ -1269,7 +1282,7 @@ var EnvatoDownloader = (function () {
                             } else if (msg.method && eventHandlers[msg.method]) {
                                 var list = eventHandlers[msg.method].slice();
                                 for (var hi = 0; hi < list.length; hi++) {
-                                    try { list[hi](msg.params || {}); } catch (eH) {}
+                                    try { list[hi](msg.params || {}); } catch (eH) { }
                                 }
                             }
                         }
@@ -1283,7 +1296,7 @@ var EnvatoDownloader = (function () {
                     if (pending.hasOwnProperty(k)) {
                         var fn = pending[k];
                         delete pending[k];
-                        try { fn(new Error("CDP socket closed"), null); } catch (e) {}
+                        try { fn(new Error("CDP socket closed"), null); } catch (e) { }
                     }
                 }
             });
@@ -1313,7 +1326,7 @@ var EnvatoDownloader = (function () {
                 },
                 close: function () {
                     closed = true;
-                    try { socket.destroy(); } catch (e) {}
+                    try { socket.destroy(); } catch (e) { }
                 }
             };
             cb(null, client);
@@ -1348,7 +1361,7 @@ var EnvatoDownloader = (function () {
         "  if (signBtn) return { ready: true, loggedIn: false };" +
         "  return { ready: document.readyState === 'complete', loggedIn: false, unknown: true };" +
         "} catch(e) { return { ready: false, loggedIn: false, err: e.toString() }; }" +
-    "})()";
+        "})()";
 
     function checkLoginStatus(opts, cb) {
         opts = opts || {};
@@ -1406,10 +1419,10 @@ var EnvatoDownloader = (function () {
             }
             connectCdp(target.webSocketDebuggerUrl, function (cErr, cdp) {
                 if (!cErr && cdp) {
-                    cdp.send("Page.bringToFront", {}, function () {});
+                    cdp.send("Page.bringToFront", {}, function () { });
                     var tUrl = String(target.url || "");
                     if (tUrl.indexOf("envato.com") === -1) {
-                        cdp.send("Page.navigate", { url: "https://app.envato.com/" }, function () {});
+                        cdp.send("Page.navigate", { url: "https://app.envato.com/" }, function () { });
                     }
                     // Nếu chưa đăng nhập, tự bấm nút Sign In trên trang để mở thẳng form đăng nhập cho tiện
                     setTimeout(function () {
@@ -1481,7 +1494,7 @@ var EnvatoDownloader = (function () {
         cancelled = true;
         if (activeTimer) { clearTimeout(activeTimer); activeTimer = null; }
         if (activeCdp) {
-            try { activeCdp.close(); } catch (e) {}
+            try { activeCdp.close(); } catch (e) { }
             activeCdp = null;
         }
         hideCopyProgress();
@@ -1511,10 +1524,10 @@ var EnvatoDownloader = (function () {
                 var ext = nodePath.extname(bestFile).toLowerCase() || ".mp4";
                 var finalPath = targetFileNoExt + ext;
                 nodeFs.renameSync(bestFile, finalPath);
-                try { nodeFs.unlinkSync(zipPath); } catch (eU) {}
+                try { nodeFs.unlinkSync(zipPath); } catch (eU) { }
                 return finalPath;
             }
-        } catch (eZ) {}
+        } catch (eZ) { }
         return "";
     }
 
@@ -1562,7 +1575,7 @@ var EnvatoDownloader = (function () {
 
                     function finishSingle(resObj) {
                         if (activeCdp === cdp) activeCdp = null;
-                        try { cdp.close(); } catch (eC) {}
+                        try { cdp.close(); } catch (eC) { }
                         hideCopyProgress();
                         cb(resObj);
                     }
@@ -1610,33 +1623,33 @@ var EnvatoDownloader = (function () {
                                         "  }" +
                                         "  return { ok: false, href: href, title: document.title };" +
                                         "} catch(e) { return { ok: false, err: e.toString() }; }" +
-                                    "})()", function (eH, hInfo) {
-                                        if (hInfo && hInfo.ok && hInfo.uuid) {
-                                            resolvedUuid = hInfo.uuid.toLowerCase();
-                                            resolvedType = hInfo.type || "stock-video";
-                                            // Kiểm tra xem file theo UUID này đã có sẵn trong Footage/ chưa!
-                                            var cachedByUuid = findLocalCachedFile(footageDir, resolvedUuid);
-                                            if (cachedByUuid) {
-                                                saveCacheMap(footageDir, function (m) {
-                                                    var baseName = nodePath.basename(cachedByUuid);
-                                                    m[url] = baseName;
-                                                    m[itemKey] = baseName;
-                                                    m[resolvedUuid] = baseName;
-                                                });
-                                                state.envatoFiles[url] = cachedByUuid;
-                                                state.envatoFiles[itemKey] = cachedByUuid;
-                                                finishSingle({ ok: true, cached: true, filePath: cachedByUuid });
+                                        "})()", function (eH, hInfo) {
+                                            if (hInfo && hInfo.ok && hInfo.uuid) {
+                                                resolvedUuid = hInfo.uuid.toLowerCase();
+                                                resolvedType = hInfo.type || "stock-video";
+                                                // Kiểm tra xem file theo UUID này đã có sẵn trong Footage/ chưa!
+                                                var cachedByUuid = findLocalCachedFile(footageDir, resolvedUuid);
+                                                if (cachedByUuid) {
+                                                    saveCacheMap(footageDir, function (m) {
+                                                        var baseName = nodePath.basename(cachedByUuid);
+                                                        m[url] = baseName;
+                                                        m[itemKey] = baseName;
+                                                        m[resolvedUuid] = baseName;
+                                                    });
+                                                    state.envatoFiles[url] = cachedByUuid;
+                                                    state.envatoFiles[itemKey] = cachedByUuid;
+                                                    finishSingle({ ok: true, cached: true, filePath: cachedByUuid });
+                                                    return;
+                                                }
+                                                rCb("https://app.envato.com/" + resolvedType + "/" + resolvedUuid, !!hInfo.alreadyOnApp);
                                                 return;
                                             }
-                                            rCb("https://app.envato.com/" + resolvedType + "/" + resolvedUuid, !!hInfo.alreadyOnApp);
-                                            return;
-                                        }
-                                        if (tries >= 40) {
-                                            finishSingle({ ok: false, error: "Không lấy được thông tin video từ trang Envato (" + itemKey + ")" });
-                                            return;
-                                        }
-                                        activeTimer = setTimeout(pollElementsOrRedirect, 600);
-                                    });
+                                            if (tries >= 40) {
+                                                finishSingle({ ok: false, error: "Không lấy được thông tin video từ trang Envato (" + itemKey + ")" });
+                                                return;
+                                            }
+                                            activeTimer = setTimeout(pollElementsOrRedirect, 600);
+                                        });
                                 }
                                 activeTimer = setTimeout(pollElementsOrRedirect, 700);
                             });
@@ -1655,20 +1668,20 @@ var EnvatoDownloader = (function () {
                             // Dọn các file tạm cũ trong _envato_dl_tmp trước khi tải file mới
                             var oldTmp = nodeFs.readdirSync(tempDlDir);
                             for (var oi = 0; oi < oldTmp.length; oi++) {
-                                try { nodeFs.unlinkSync(nodePath.join(tempDlDir, oldTmp[oi])); } catch (eRm) {}
+                                try { nodeFs.unlinkSync(nodePath.join(tempDlDir, oldTmp[oi])); } catch (eRm) { }
                             }
-                        } catch (eDir) {}
+                        } catch (eDir) { }
 
                         var dlWinPath = String(tempDlDir).replace(/\//g, "\\");
                         cdp.send("Browser.setDownloadBehavior", {
                             behavior: "allow",
                             downloadPath: dlWinPath,
                             eventsEnabled: true
-                        }, function () {});
+                        }, function () { });
                         cdp.send("Page.setDownloadBehavior", {
                             behavior: "allow",
                             downloadPath: dlWinPath
-                        }, function () {});
+                        }, function () { });
 
                         var dlStarted = false;
                         var dlCompleted = false;
@@ -1764,64 +1777,64 @@ var EnvatoDownloader = (function () {
                                 "    bestLabel: bestFmt ? (bestFmt.label || bestFmt.shortLabel || curLabel || 'Original') : (curLabel || 'Original')" +
                                 "  };" +
                                 "} catch(e) { return { ready: false, err: e.toString() }; }" +
-                            "})()", function (eR, pInfo) {
-                                if (!pInfo || !pInfo.ready) {
-                                    if (waitTries >= 40) {
-                                        finishSingle({ ok: false, error: "Quá thời gian chờ tải trang Envato (" + itemKey + ")" });
+                                "})()", function (eR, pInfo) {
+                                    if (!pInfo || !pInfo.ready) {
+                                        if (waitTries >= 40) {
+                                            finishSingle({ ok: false, error: "Quá thời gian chờ tải trang Envato (" + itemKey + ")" });
+                                            return;
+                                        }
+                                        activeTimer = setTimeout(pollItemPageReady, 600);
                                         return;
                                     }
-                                    activeTimer = setTimeout(pollItemPageReady, 600);
-                                    return;
-                                }
-                                if (pInfo.needLogin) {
-                                    setLoggedIn(false, "");
-                                    finishSingle({
-                                        ok: false,
-                                        needLogin: true,
-                                        error: "Tài khoản Envato chưa đăng nhập hoặc phiên đăng nhập đã hết hạn"
-                                    });
-                                    return;
-                                }
+                                    if (pInfo.needLogin) {
+                                        setLoggedIn(false, "");
+                                        finishSingle({
+                                            ok: false,
+                                            needLogin: true,
+                                            error: "Tài khoản Envato chưa đăng nhập hoặc phiên đăng nhập đã hết hạn"
+                                        });
+                                        return;
+                                    }
 
-                                chosenFormatLabel = pInfo.bestLabel || "4K / Original";
-                                var sizeMatch = /(\d+(?:[.,]\d+)?)\s*(MB|MO|GB|GO)/i.exec(chosenFormatLabel);
-                                if (sizeMatch) {
-                                    var num = parseFloat(String(sizeMatch[1]).replace(",", "."));
-                                    var unit = sizeMatch[2].toUpperCase();
-                                    totalExpectedBytes = Math.round(num * ((unit === "GB" || unit === "GO") ? 1073741824 : 1048576));
-                                }
+                                    chosenFormatLabel = pInfo.bestLabel || "4K / Original";
+                                    var sizeMatch = /(\d+(?:[.,]\d+)?)\s*(MB|MO|GB|GO)/i.exec(chosenFormatLabel);
+                                    if (sizeMatch) {
+                                        var num = parseFloat(String(sizeMatch[1]).replace(",", "."));
+                                        var unit = sizeMatch[2].toUpperCase();
+                                        totalExpectedBytes = Math.round(num * ((unit === "GB" || unit === "GO") ? 1073741824 : 1048576));
+                                    }
 
-                                function triggerDownloadClick() {
-                                    if (onStatus) onStatus("Đang tải Envato [" + itemKey.substring(0, 8) + "] — " + chosenFormatLabel + "...");
-                                    showCopyProgress("Envato [" + itemKey.substring(0, 8) + "] " + chosenFormatLabel, 0, totalExpectedBytes, 0);
-                                    cdp.evalJs("(function(){" +
-                                        "var b = document.querySelector('[data-cy=\"idp-download-button\"]');" +
-                                        "if (b) { b.click(); return true; }" +
-                                        "return false;" +
-                                    "})()", function () {
-                                        waitForDownloadFile();
-                                    });
-                                }
-
-                                // Nếu format đang chọn chưa phải cao nhất thì mở dropdown chọn lại format cao nhất
-                                if (pInfo.bestAsset && pInfo.curAsset && pInfo.bestAsset !== pInfo.curAsset) {
-                                    cdp.evalJs("(function(){" +
-                                        "var trig = document.querySelector('[data-cy=\"idp-format-dropdown-trigger\"]');" +
-                                        "if (trig) trig.click();" +
-                                    "})()", function () {
-                                        setTimeout(function () {
-                                            cdp.evalJs("(function(){" +
-                                                "var opt = document.querySelector('[data-analytics-asset_uuid=\"" + pInfo.bestAsset + "\"]');" +
-                                                "if (opt) opt.click();" +
+                                    function triggerDownloadClick() {
+                                        if (onStatus) onStatus("Đang tải Envato [" + itemKey.substring(0, 8) + "] — " + chosenFormatLabel + "...");
+                                        showCopyProgress("Envato [" + itemKey.substring(0, 8) + "] " + chosenFormatLabel, 0, totalExpectedBytes, 0);
+                                        cdp.evalJs("(function(){" +
+                                            "var b = document.querySelector('[data-cy=\"idp-download-button\"]');" +
+                                            "if (b) { b.click(); return true; }" +
+                                            "return false;" +
                                             "})()", function () {
-                                                setTimeout(triggerDownloadClick, 350);
+                                                waitForDownloadFile();
                                             });
-                                        }, 400);
-                                    });
-                                } else {
-                                    triggerDownloadClick();
-                                }
-                            });
+                                    }
+
+                                    // Nếu format đang chọn chưa phải cao nhất thì mở dropdown chọn lại format cao nhất
+                                    if (pInfo.bestAsset && pInfo.curAsset && pInfo.bestAsset !== pInfo.curAsset) {
+                                        cdp.evalJs("(function(){" +
+                                            "var trig = document.querySelector('[data-cy=\"idp-format-dropdown-trigger\"]');" +
+                                            "if (trig) trig.click();" +
+                                            "})()", function () {
+                                                setTimeout(function () {
+                                                    cdp.evalJs("(function(){" +
+                                                        "var opt = document.querySelector('[data-analytics-asset_uuid=\"" + pInfo.bestAsset + "\"]');" +
+                                                        "if (opt) opt.click();" +
+                                                        "})()", function () {
+                                                            setTimeout(triggerDownloadClick, 350);
+                                                        });
+                                                }, 400);
+                                            });
+                                    } else {
+                                        triggerDownloadClick();
+                                    }
+                                });
                         }
 
                         if (alreadyOnAppPage) {
@@ -1841,7 +1854,7 @@ var EnvatoDownloader = (function () {
                                 if (cancelled || state.shouldCancel) { finishSingle({ ok: false, cancelled: true }); return; }
                                 dlPolls++;
 
-                        // Nếu sau 3 giây chưa bắt đầu tải, kiểm tra xem có popup hỏi License (Anh/Pháp/Việt) hoặc nút tải chưa ăn click đầu
+                                // Nếu sau 3 giây chưa bắt đầu tải, kiểm tra xem có popup hỏi License (Anh/Pháp/Việt) hoặc nút tải chưa ăn click đầu
                                 if (!dlStarted && (dlPolls === 4 || dlPolls === 8)) {
                                     cdp.evalJs("(function(){" +
                                         "var dlgs = document.querySelectorAll('[role=\"dialog\"]');" +
@@ -1859,7 +1872,7 @@ var EnvatoDownloader = (function () {
                                         "var b = document.querySelector('[data-cy=\"idp-download-button\"]');" +
                                         "if (b && b.getAttribute('aria-busy') !== 'true') { b.click(); return { retriedClick: true }; }" +
                                         "return { clickedDialog: false };" +
-                                    "})()", function () {});
+                                        "})()", function () { });
                                 }
 
                                 try {
@@ -1898,7 +1911,7 @@ var EnvatoDownloader = (function () {
                                                 nodeFs.renameSync(finishedFile, destFull);
                                             } catch (eRen) {
                                                 nodeFs.copyFileSync(finishedFile, destFull);
-                                                try { nodeFs.unlinkSync(finishedFile); } catch (eU2) {}
+                                                try { nodeFs.unlinkSync(finishedFile); } catch (eU2) { }
                                             }
                                         }
 
@@ -1940,7 +1953,7 @@ var EnvatoDownloader = (function () {
                                         });
                                         return;
                                     }
-                                } catch (eScan) {}
+                                } catch (eScan) { }
 
                                 // Timeout: nếu sau 25 giây vẫn chưa bắt đầu tải, hoặc quá 15 phút cho file 4K lớn
                                 if (!dlStarted && dlPolls >= 35) {
@@ -2069,14 +2082,14 @@ var SidecarClient = (function () {
     var nodeFs = null, nodePath = null, nodeCp = null, nodeHttp = null;
     try {
         var req = (typeof require === 'function') ? require :
-                  (window.cep_node && window.cep_node.require ? window.cep_node.require : null);
+            (window.cep_node && window.cep_node.require ? window.cep_node.require : null);
         if (req) {
             nodeFs = req('fs');
             nodePath = req('path');
             nodeCp = req('child_process');
             nodeHttp = req('http');
         }
-    } catch (e) {}
+    } catch (e) { }
 
     var isOnline = false;
     var starting = false;
@@ -2122,7 +2135,7 @@ var SidecarClient = (function () {
             });
         });
         req.on('error', function (err) { cb(err, null); });
-        req.on('timeout', function () { try { req.destroy(); } catch (e) {} cb(new Error('timeout'), null); });
+        req.on('timeout', function () { try { req.destroy(); } catch (e) { } cb(new Error('timeout'), null); });
         if (payload) req.write(payload);
         req.end();
     }
@@ -2156,7 +2169,7 @@ var SidecarClient = (function () {
                 var c2 = nodePath.join(nodePath.dirname(winExt), 'backend', 'server.js');
                 if (nodeFs.existsSync(c2)) return c2;
             }
-        } catch (e) {}
+        } catch (e) { }
         var fallback = 'c:\\Users\\admin\\Desktop\\Auto import & cut V3\\backend\\server.js';
         if (nodeFs.existsSync(fallback)) return fallback;
         return '';
@@ -2167,21 +2180,21 @@ var SidecarClient = (function () {
         if (inProcessLoaded || !srvScript) return;
         try {
             var reqFn = (typeof require === 'function') ? require :
-                        (window.cep_node && window.cep_node.require ? window.cep_node.require : null);
+                (window.cep_node && window.cep_node.require ? window.cep_node.require : null);
             if (reqFn) {
                 inProcessLoaded = true;
                 reqFn(srvScript);
             }
-        } catch (eInProc) {}
+        } catch (eInProc) { }
     }
 
-    var SIDECAR_MIN_VERSION = '3.1.3';
+    var SIDECAR_MIN_VERSION = '3.1.4';
 
     function ensureRunning(cb) {
         httpReq('GET', '/health', null, function (err, data) {
             if (!err && data && data.ok) {
                 if (data.version && data.version !== SIDECAR_MIN_VERSION && data.pid && nodeCp) {
-                    try { nodeCp.spawnSync('taskkill.exe', ['/PID', String(data.pid), '/T', '/F'], { windowsHide: true }); } catch (eKill) {}
+                    try { nodeCp.spawnSync('taskkill.exe', ['/PID', String(data.pid), '/T', '/F'], { windowsHide: true }); } catch (eKill) { }
                 } else {
                     updateBadge(true, 'Sidecar ✓');
                     if (cb) cb(true, data);
@@ -2246,7 +2259,7 @@ var SidecarClient = (function () {
         if (activePollTimer) { clearTimeout(activePollTimer); activePollTimer = null; }
         function tick() {
             if (isCancelRequested()) {
-                httpReq('POST', '/cancel', {}, function () {});
+                httpReq('POST', '/cancel', {}, function () { });
                 hideCopyProgress();
                 cb({ ok: false, cancelled: true, error: 'Đã huỷ' });
                 return;
@@ -2456,7 +2469,7 @@ var SidecarClient = (function () {
     function cancel() {
         cancelled = true;
         if (activePollTimer) { clearTimeout(activePollTimer); activePollTimer = null; }
-        httpReq('POST', '/cancel', {}, function () {});
+        httpReq('POST', '/cancel', {}, function () { });
         hideCopyProgress();
     }
 
@@ -2567,7 +2580,7 @@ function showCopyProgress(name, bytes, total, speedBytesPerSec, overridePercent)
         var totalPercent = Math.min(100, Math.round((doneBytes / plan.totalBytes) * 100));
         var eta = (speedBytesPerSec > 1024) ? formatEta((plan.totalBytes - doneBytes) / speedBytesPerSec) : "";
         var totTxt = "Tổng: " + formatBytes(doneBytes) + " / " + formatBytes(plan.totalBytes) +
-                     " · " + totalPercent + "%" + (eta ? (" · " + eta) : "");
+            " · " + totalPercent + "%" + (eta ? (" · " + eta) : "");
         if (dom.copyTotal.textContent !== totTxt) dom.copyTotal.textContent = totTxt;
         if (dom.progressBarFill) dom.progressBarFill.style.width = totalPercent + "%";
         if (dom.progressPercent) dom.progressPercent.textContent = totalPercent + "%";
@@ -2723,8 +2736,8 @@ function playDoneSound() {
         if (!dom.doneSound) return;
         dom.doneSound.currentTime = 0;
         var p = dom.doneSound.play();
-        if (p && p.catch) p.catch(function () {});
-    } catch (e) {}
+        if (p && p.catch) p.catch(function () { });
+    } catch (e) { }
 }
 
 /** Báo hoàn tất: hiện thông báo + phát âm thanh */
@@ -2745,7 +2758,7 @@ window.addEventListener("DOMContentLoaded", function () {
 
     // Ô link Google Sheet luôn để trống (không nhớ link đã dùng trước đó)
     if (dom.txtGSheetUrl) dom.txtGSheetUrl.value = "";
-    try { localStorage.removeItem("autoimportcut_v2_gsheet_url"); } catch (e) {}
+    try { localStorage.removeItem("autoimportcut_v2_gsheet_url"); } catch (e) { }
 
     resolveCopyProgressPath();
 
@@ -2772,7 +2785,7 @@ window.addEventListener("DOMContentLoaded", function () {
         // Mở panel bình thường: vẫn kiểm tra script trong Premiere có đúng bản không.
         // Cần thiết vì CEP tiêm lại bản script cũ mỗi lần panel nạp lại trang, nên
         // script có thể bị tụt lại kể cả khi không có cập nhật nào vừa diễn ra.
-        syncHostScript(function () {});
+        syncHostScript(function () { });
     }
 
     // Kiểm tra cập nhật lúc mở panel - lùi vài giây để không giành mạng/CPU
@@ -2790,7 +2803,8 @@ function checkPremiereEnvironment() {
                 setEnvStatus("warning", res.projectName, "Cần mở/tạo 1 Sequence");
             } else {
                 var saveWarn = res.isSaved ? "" : " (Chưa lưu)";
-                setEnvStatus("online", res.projectName + saveWarn, res.sequenceName + " (" + res.numVideoTracks + " Video Tracks)");
+                var trackInfo = res.numAudioTracks ? (res.numVideoTracks + "V / " + res.numAudioTracks + "A Tracks") : (res.numVideoTracks + " Video Tracks");
+                setEnvStatus("online", res.projectName + saveWarn, res.sequenceName + " (" + trackInfo + ")");
             }
         } catch (e) {
             setEnvStatus("warning", "Premiere Pro", "Sẵn sàng");
@@ -2848,7 +2862,7 @@ function reportUpdateResult() {
         localStorage.removeItem(LS_UPDATE_HOSTMSG);
         localStorage.removeItem(LS_V2_UPDATED_TO);
         localStorage.removeItem(LS_V2_UPDATE_HOSTMSG);
-    } catch (e2) {}
+    } catch (e2) { }
 
     if (flag !== APP_VERSION) {
         showAlert("Cập nhật chưa có hiệu lực",
@@ -2955,8 +2969,8 @@ function promptMandatoryUpdate(info) {
     showDialog({
         title: "Có phiên bản mới, cần cập nhật",
         message: "Bản mới: <strong>" + escapeHtml(info.version) + "</strong> — bạn đang dùng <strong>" +
-                 escapeHtml(APP_VERSION) + "</strong>." + notes +
-                 "<br><br>Panel sẽ tải về và tự khởi động lại.",
+            escapeHtml(APP_VERSION) + "</strong>." + notes +
+            "<br><br>Panel sẽ tải về và tự khởi động lại.",
         type: "warning",
         icon: "⬆️",
         okLabel: "Cập nhật ngay",
@@ -2978,7 +2992,7 @@ function doInstallUpdate(info) {
         try {
             localStorage.setItem(LS_UPDATED_TO, info.version);
             localStorage.setItem(LS_UPDATE_HOSTMSG, res.hostReloaded ? "" : String(res.hostDetail || ""));
-        } catch (e) {}
+        } catch (e) { }
         setTimeout(function () { location.reload(); }, 900);
     }).catch(function (err) {
         if (dom.btnCheckUpdate) dom.btnCheckUpdate.disabled = false;
@@ -2989,7 +3003,7 @@ function doInstallUpdate(info) {
         showDialog({
             title: "Cập nhật không thành công",
             message: escapeHtml(msg).replace(/\n/g, "<br>") +
-                     "<br><br>Panel vẫn giữ nguyên bản cũ và dùng được bình thường.",
+                "<br><br>Panel vẫn giữ nguyên bản cũ và dùng được bình thường.",
             type: "warning",
             okLabel: "Thử lại",
             cancelLabel: "Để sau",
@@ -3057,6 +3071,22 @@ function setupEventListeners() {
             dom.configToggle.title = collapsed ? "Mở rộng" : "Thu gọn";
         });
     }
+    if (dom.quickOptionsToggle && dom.quickOptionsCard) {
+        var quickHeader = dom.quickOptionsCard.querySelector(".config-header") || dom.quickOptionsToggle;
+        quickHeader.addEventListener("click", function () {
+            var collapsed = dom.quickOptionsCard.classList.toggle("collapsed");
+            dom.quickOptionsToggle.textContent = collapsed ? "Mở rộng" : "Thu gọn";
+            dom.quickOptionsToggle.title = collapsed ? "Mở rộng" : "Thu gọn";
+        });
+    }
+    function updateSmartTrimUI() {
+        var on = !!(dom.chkSmartTrimCopy && dom.chkSmartTrimCopy.checked);
+        if (dom.smartTrimDetails) dom.smartTrimDetails.classList.toggle("visible", on);
+    }
+    if (dom.chkSmartTrimCopy) {
+        dom.chkSmartTrimCopy.addEventListener("change", updateSmartTrimUI);
+    }
+    updateSmartTrimUI();
 
     dom.txtGSheetUrl.addEventListener("keydown", function (e) {
         if (e.key === "Enter") {
@@ -3086,7 +3116,7 @@ function handleLoadCheckButton() {
 // CHỌN CỘT THỦ CÔNG (theo tên cột Google Sheet: A, B, C…)
 // =========================================================================
 
-var COL_SELECTS = ["selMainFolder", "selMainCode", "selMainTime", "selTramFolder", "selTramCode", "selTramTime"];
+var COL_SELECTS = ["selMainFolder", "selMainCode", "selMainTime", "selTramFolder", "selTramCode", "selTramTime", "selVoFolder", "selVoCode", "selVoTime"];
 
 /** 0 -> "A", 25 -> "Z", 26 -> "AA" */
 function colLetter(idx) {
@@ -3100,6 +3130,19 @@ function colLetter(idx) {
     return s;
 }
 
+function invalidateParsedForColChange() {
+    if (!state.parsedData || state.isRunning) return;
+    state.parsedData = null;
+    state.scriptValidated = false;
+    if (dom.btnStart) dom.btnStart.disabled = true;
+    if (dom.mediaCheckStart) dom.mediaCheckStart.disabled = true;
+}
+
+function updateVoMappingUI() {
+    var on = !!(dom.chkVoiceOff && dom.chkVoiceOff.checked);
+    if (dom.voColsRow) dom.voColsRow.classList.toggle("visible", on);
+}
+
 function setupColumnMapping() {
     // Đổ danh sách cột A → BZ cho tất cả ô chọn
     for (var i = 0; i < COL_SELECTS.length; i++) {
@@ -3110,7 +3153,16 @@ function setupColumnMapping() {
             html += '<option value="' + c + '">' + colLetter(c) + "</option>";
         }
         sel.innerHTML = html;
+        sel.addEventListener("change", invalidateParsedForColChange);
     }
+
+    if (dom.chkVoiceOff) {
+        dom.chkVoiceOff.addEventListener("change", function () {
+            updateVoMappingUI();
+            invalidateParsedForColChange();
+        });
+    }
+    updateVoMappingUI();
 
     if (dom.btnColAuto) dom.btnColAuto.addEventListener("click", function () { setColMode("auto"); });
     if (dom.btnColManual) dom.btnColManual.addEventListener("click", function () { setColMode("manual"); });
@@ -3118,11 +3170,13 @@ function setupColumnMapping() {
 }
 
 function setColMode(mode) {
+    var prev = state.colMode;
     state.colMode = (mode === "manual") ? "manual" : "auto";
     var manual = (state.colMode === "manual");
     if (dom.btnColAuto) dom.btnColAuto.classList.toggle("active", !manual);
     if (dom.btnColManual) dom.btnColManual.classList.toggle("active", manual);
     if (dom.manualCols) dom.manualCols.classList.toggle("visible", manual);
+    if (prev !== state.colMode) invalidateParsedForColChange();
 }
 
 function selVal(sel) {
@@ -3131,8 +3185,37 @@ function selVal(sel) {
     return isNaN(v) ? -1 : v;
 }
 
+/** Đọc cấu hình cột Voice Off thủ công (độc lập với chế độ Tự động / Thủ công của V1 & V2). */
+function getManualVoCols(strictAlert) {
+    if (!dom.chkVoiceOff || !dom.chkVoiceOff.checked) {
+        return { voSourceCol: -1, voCodeCol: -1, voTimeCol: -1, voFullPathCode: false, hasVo: false };
+    }
+    var vs = selVal(dom.selVoFolder);
+    var vc = selVal(dom.selVoCode);
+    var vt = selVal(dom.selVoTime);
+    var vFull = false;
+    if (vc === -1 && vs !== -1) {
+        vc = vs;
+        vs = -1;
+        vFull = true;
+    }
+    if (vc === -1 && vs === -1) {
+        if (strictAlert) {
+            showAlert("Chưa chọn cột Source Voice Off",
+                "Bạn đang bật <strong>🎙️ Nhận diện Source Voice Off</strong> nhưng chưa chọn cột <strong>Folder</strong> hoặc <strong>Tên file</strong> cho Voice Off.\n\n" +
+                "Hãy chọn cột tương ứng (A, B, C…) trong phần Cấu hình dựng, hoặc bỏ tích Voice Off nếu kịch bản không có.", "warning");
+            return null;
+        }
+        return { voSourceCol: -1, voCodeCol: -1, voTimeCol: -1, voFullPathCode: false, hasVo: false };
+    }
+    return { voSourceCol: vs, voCodeCol: vc, voTimeCol: vt, voFullPathCode: vFull, hasVo: true };
+}
+
 /** Bộ cột người dùng tự chọn; trả về null kèm alert nếu thiếu cột bắt buộc. */
 function getManualCols() {
+    var voCols = getManualVoCols(true);
+    if (!voCols) return null;
+
     var cols = {
         bodyCol: -1,
         sourceCol: selVal(dom.selMainFolder),
@@ -3140,7 +3223,11 @@ function getManualCols() {
         timeCol: selVal(dom.selMainTime),
         tramSourceCol: selVal(dom.selTramFolder),
         tramCodeCol: selVal(dom.selTramCode),
-        tramTimeCol: selVal(dom.selTramTime)
+        tramTimeCol: selVal(dom.selTramTime),
+        voSourceCol: voCols.voSourceCol,
+        voCodeCol: voCols.voCodeCol,
+        voTimeCol: voCols.voTimeCol,
+        voFullPathCode: !!voCols.voFullPathCode
     };
     if (cols.codeCol === -1 && cols.sourceCol !== -1) {
         cols.codeCol = cols.sourceCol;
@@ -3151,9 +3238,13 @@ function getManualCols() {
         cols.tramCodeCol = cols.tramSourceCol;
         cols.tramSourceCol = -1;
     }
-    if (cols.codeCol === -1 && cols.sourceCol === -1) {
-        showAlert("Thiếu cột bắt buộc", "Chế độ thủ công cần chọn cột <strong>Folder</strong> hoặc <strong>Tên file</strong> cho Source chính (V1).\n\nVí dụ: tên/mã file hoặc link nằm ở cột C thì chọn <code>C</code>.", "warning");
+    if (cols.codeCol === -1 && cols.sourceCol === -1 && !voCols.hasVo) {
+        showAlert("Thiếu cột bắt buộc", "Chế độ thủ công cần chọn cột <strong>Folder</strong> hoặc <strong>Tên file</strong> cho Source chính (V1) hoặc Source Voice Off (A3).\n\nVí dụ: tên/mã file hoặc link nằm ở cột C thì chọn <code>C</code>.", "warning");
         return null;
+    }
+    if (cols.codeCol === -1 && cols.sourceCol === -1 && cols.timeCol !== -1) {
+        addLog("warning", "Chưa chọn cột Folder / Tên file cho Source chính (V1) → bỏ qua timecode V1.");
+        cols.timeCol = -1;
     }
     if (cols.tramCodeCol === -1 && cols.tramSourceCol === -1 && cols.tramTimeCol !== -1) {
         addLog("warning", "Chưa chọn cột Folder / Tên file cho Source trám (V2) → bỏ qua timecode trám.");
@@ -3163,10 +3254,14 @@ function getManualCols() {
 }
 
 function describeManualCols(c) {
-    return "Cột thủ công → V1: Folder=" + colLetter(c.sourceCol) + ", Tên file=" + colLetter(c.codeCol) +
-           ", Timecode=" + colLetter(c.timeCol) +
-           " | V2 trám: Folder=" + colLetter(c.tramSourceCol) + ", Tên file=" + colLetter(c.tramCodeCol) +
-           ", Timecode=" + colLetter(c.tramTimeCol);
+    var s = "Cột thủ công → V1: Folder=" + colLetter(c.sourceCol) + ", Tên file=" + colLetter(c.codeCol) +
+        ", Timecode=" + colLetter(c.timeCol) +
+        " | V2 trám: Folder=" + colLetter(c.tramSourceCol) + ", Tên file=" + colLetter(c.tramCodeCol) +
+        ", Timecode=" + colLetter(c.tramTimeCol);
+    if (c.voCodeCol !== undefined && c.voCodeCol !== -1) {
+        s += " | VO (A3): Folder=" + colLetter(c.voSourceCol) + ", Tên file=" + colLetter(c.voCodeCol) + ", Timecode=" + colLetter(c.voTimeCol);
+    }
+    return s;
 }
 
 // =========================================================================
@@ -3176,14 +3271,14 @@ function describeManualCols(c) {
 function parseGoogleSheetUrl(url) {
     if (!url) return null;
     url = url.trim();
-    
+
     var idMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/i);
     if (!idMatch) return null;
     var sheetId = idMatch[1];
-    
+
     var gidMatch = url.match(/[?#&]gid=([0-9]+)/i);
     var gid = gidMatch ? gidMatch[1] : "0";
-    
+
     return {
         sheetId: sheetId,
         gid: gid,
@@ -3269,7 +3364,7 @@ function unwrapGoogleRedirectUrl(href) {
                 try {
                     var dec = decodeURIComponent(mq[1]);
                     if (/^https?:\/\//i.test(dec)) return dec.trim();
-                } catch (eD) {}
+                } catch (eD) { }
             }
         }
     }
@@ -3413,7 +3508,7 @@ function enrichCsvWithHtmlHyperlinks(csvText, htmlText) {
         if (modified) {
             result.csvText = serializeCsvGridClient(grid);
         }
-    } catch (eEnrich) {}
+    } catch (eEnrich) { }
 
     return result;
 }
@@ -3527,7 +3622,7 @@ function startFromSheetUrl() {
                 "if (!f || !f.exists || f.length === 0) return toJson({ error: 'Không tải được' }); " +
                 "f.encoding = 'UTF-8'; f.open('r'); var content = f.read(); f.close(); f.remove(); " +
                 "return toJson({ success: true, csvContent: content }); " +
-            "})()";
+                "})()";
 
             csInterface.evalScript(downloadScript, function (resStr) {
                 try {
@@ -3571,7 +3666,15 @@ function processDownloadedCsv(csvText, parsed) {
         return;
     }
 
-    var script = "cep_parseCSVContent(" + toEscapedJson(state.csvContent) + ")";
+    var voColsAuto = getManualVoCols(true);
+    if (!voColsAuto) {
+        state.checkInProgress = false;
+        resetLoadCheckButton();
+        resetStartButton();
+        return;
+    }
+
+    var script = "cep_parseCSVContent(" + toEscapedJson(state.csvContent) + "," + toEscapedJson(JSON.stringify(voColsAuto)) + ")";
     csInterface.evalScript(script, function (resStr) {
         if (state.checkCancelled) return;
         try {
@@ -3591,13 +3694,19 @@ function processDownloadedCsv(csvText, parsed) {
                     var previewLines = csvText.split("\n").slice(0, 25).join("\n");
                     GeminiAPI.detectColumns(previewLines).then(function (aiCols) {
                         if (state.checkCancelled) return;
+                        if (voColsAuto && voColsAuto.hasVo) {
+                            aiCols.voSourceCol = voColsAuto.voSourceCol;
+                            aiCols.voCodeCol = voColsAuto.voCodeCol;
+                            aiCols.voTimeCol = voColsAuto.voTimeCol;
+                            aiCols.voFullPathCode = !!voColsAuto.voFullPathCode;
+                        }
                         // Đếm số hàng bằng parseCSV thật trong ExtendScript (ô nhiều dòng
                         // không bị tính thành nhiều hàng), thay vì đếm dòng vật lý của file.
                         var applyScript = "cep_parseCSVContentWithCols(" + toEscapedJson(state.csvContent) + "," + toEscapedJson(JSON.stringify(aiCols)) + ")";
                         csInterface.evalScript(applyScript, function (applyStr) {
                             if (state.checkCancelled) return;
                             var applied = null;
-                            try { applied = JSON.parse(applyStr); } catch (eA) {}
+                            try { applied = JSON.parse(applyStr); } catch (eA) { }
                             if (!applied || !applied.success) {
                                 resetStartButton();
                                 addLog("error", "Không áp dụng được cột AI: " + (applied ? applied.error : applyStr));
@@ -3606,9 +3715,7 @@ function processDownloadedCsv(csvText, parsed) {
                             }
                             state.parsedData = applied;
                             var c = applied.cols;
-                            addLog("success", "✨ Gemini AI: Source=" + (c.sourceCol === -1 ? "không có" : ("cột " + (c.sourceCol+1))) + ", Mã file=" + (c.codeCol === -1 ? "tự quét link" : ("cột " + (c.codeCol+1))) +
-                                   ", Time=" + (c.timeCol === -1 ? "không có" : ("cột " + (c.timeCol+1))) +
-                                   ((c.tramCodeCol !== -1 || c.tramSourceCol !== -1) ? (" | TRÁM: Source=" + (c.tramSourceCol === -1 ? "không có" : ("cột " + (c.tramSourceCol+1))) + ", Mã file=" + (c.tramCodeCol === -1 ? "không có" : ("cột " + (c.tramCodeCol+1)))) : " | không có trám"));
+                            addLog("success", "✨ Gemini AI: " + describeCols(c));
                             warnMissingTimeCols(c);
                             scriptLoadedForCheck();
                         });
@@ -3638,14 +3745,16 @@ function processDownloadedCsv(csvText, parsed) {
  */
 function processCsvWithManualCols() {
     var cols = getManualCols();
-    if (!cols) { resetStartButton(); return; }
+    if (!cols) { state.checkInProgress = false; resetLoadCheckButton(); resetStartButton(); return; }
 
     var script = "cep_parseCSVContentManual(" + toEscapedJson(state.csvContent) + "," + toEscapedJson(JSON.stringify(cols)) + ")";
     csInterface.evalScript(script, function (resStr) {
         if (state.checkCancelled) return;
         var res = null;
-        try { res = JSON.parse(resStr); } catch (e) {}
+        try { res = JSON.parse(resStr); } catch (e) { }
         if (!res || !res.success) {
+            state.checkInProgress = false;
+            resetLoadCheckButton();
             resetStartButton();
             var msg = res ? res.error : ("Premiere không trả về dữ liệu: " + String(resStr).substring(0, 200));
             addLog("error", "Chế độ thủ công: " + msg);
@@ -3663,17 +3772,28 @@ function processCsvWithManualCols() {
 /** Mô tả bộ cột đã nhận diện để soi nhanh trong log khi chạy nhiều kiểu kịch bản khác nhau. */
 function describeCols(c) {
     if (!c) return "Không có thông tin cột";
-    function col(i) { return (i === undefined || i === null || i === -1) ? "không có" : ("cột " + (i + 1)); }
-    var s = "CHÍNH → Source=" + (c.fullPathCode ? "nằm luôn trong cột file" : col(c.sourceCol)) +
-            ", Mã file=" + (c.codeCol === -1 ? "tự quét link" : col(c.codeCol)) + (c.fullPathCode ? " (đường dẫn đầy đủ / link)" : "") +
+    function col(i) { return (i === undefined || i === null || i === -1) ? "không có" : ("cột " + colLetter(i) + " (#" + (i + 1) + ")"); }
+    var parts = [];
+    if (c.codeCol !== -1 || c.sourceCol !== -1) {
+        var s = "CHÍNH (V1) → Source=" + (c.fullPathCode ? "nằm luôn trong cột file" : col(c.sourceCol)) +
+            ", Mã file=" + col(c.codeCol) + (c.fullPathCode ? " (đường dẫn đầy đủ / link)" : "") +
             ", Time=" + col(c.timeCol);
-    if (c.timeCol === -1) s += " (dùng thời lượng mặc định)";
-    if (c.tramCodeCol !== -1 || c.tramSourceCol !== -1) {
-        s += " | TRÁM → Source=" + col(c.tramSourceCol) + ", Mã file=" + col(c.tramCodeCol) + ", Time=" + col(c.tramTimeCol);
+        if (c.timeCol === -1) s += " (dùng thời lượng mặc định)";
+        parts.push(s);
     } else {
-        s += " | không có source trám (tự quét link nếu có)";
+        parts.push("CHÍNH (V1) → không có cột riêng");
     }
-    return s;
+    if (c.voCodeCol !== undefined && c.voCodeCol !== -1) {
+        var voStr = "VOICE OFF (A3) → Folder=" + (c.voFullPathCode ? "nằm luôn trong cột file" : colLetter(c.voSourceCol)) +
+            ", Tên file=" + colLetter(c.voCodeCol) + ", Time=" + colLetter(c.voTimeCol);
+        parts.push(voStr);
+    }
+    if (c.tramCodeCol !== -1 || c.tramSourceCol !== -1) {
+        parts.push("TRÁM (V2) → Source=" + col(c.tramSourceCol) + ", Mã file=" + col(c.tramCodeCol) + ", Time=" + col(c.tramTimeCol));
+    } else {
+        parts.push("không có source trám (tự quét link nếu có)");
+    }
+    return parts.join(" | ");
 }
 
 /**
@@ -3684,11 +3804,14 @@ function describeCols(c) {
 function warnMissingTimeCols(cols) {
     if (!cols) return;
     var sec = parseFloat(dom.txtDefaultSec.value) || 5;
-    if (cols.timeCol === -1) {
-        addLog("warning", "Không tìm thấy cột timecode của source chính → mỗi clip lấy " + sec + "s ở giữa file. Kiểm tra lại cột timecode trong sheet.");
+    if ((cols.codeCol !== -1 || cols.sourceCol !== -1) && cols.timeCol === -1) {
+        addLog("warning", "Không tìm thấy cột timecode của source chính → mỗi clip lấy " + sec + "s ở giữa file (hoặc cả video theo cấu hình).");
+    }
+    if (cols.voCodeCol !== undefined && cols.voCodeCol !== -1 && cols.voTimeCol === -1) {
+        addLog("warning", "Chưa chọn cột Timecode cho Source Voice Off (A3) → clip VO sẽ lấy theo cấu hình 'Không có timecode' (mặc định " + sec + "s hoặc cả file).");
     }
     if ((cols.tramCodeCol !== -1 || cols.tramSourceCol !== -1) && cols.tramTimeCol === -1) {
-        addLog("warning", "Không tìm thấy cột timecode của source TRÁM → clip trám lấy " + sec + "s ở giữa file (hoặc tự canh theo V1).");
+        addLog("warning", "Không tìm thấy cột timecode của source TRÁM → clip trám lấy " + sec + "s ở giữa file (hoặc tự canh theo V1 / VO).");
     }
 }
 
@@ -3740,18 +3863,18 @@ function normalizeScriptWithGemini() {
         if (state.checkCancelled) return;
         evalJson("cep_applyNormalizedScript(" + toEscapedJson(state.csvContent) + "," +
             toEscapedJson(JSON.stringify(edits)) + "," + toEscapedJson(JSON.stringify(state.parsedData.cols)) + ")", function (res, err) {
-            if (err || !res || !res.success) {
-                addLog("warning", "Không áp dụng được chuẩn hóa Gemini, dùng dữ liệu gốc: " + (err || (res && res.error) || "Lỗi không xác định"));
+                if (err || !res || !res.success) {
+                    addLog("warning", "Không áp dụng được chuẩn hóa Gemini, dùng dữ liệu gốc: " + (err || (res && res.error) || "Lỗi không xác định"));
+                    validateScriptSources();
+                    return;
+                }
+                if (state.checkCancelled) return;
+                state.csvContent = res.csvContent;
+                state.normalizedScriptPath = res.normalizedPath || "";
+                addLog("success", "Gemini đã chuẩn hóa kịch bản" + (state.normalizedScriptPath ? " và tạo file CSV mới: " + state.normalizedScriptPath : "."));
+                updateCheckProgress("Đã tạo file chuẩn hóa, đang kiểm tra đường dẫn media...", 68);
                 validateScriptSources();
-                return;
-            }
-            if (state.checkCancelled) return;
-            state.csvContent = res.csvContent;
-            state.normalizedScriptPath = res.normalizedPath || "";
-            addLog("success", "Gemini đã chuẩn hóa kịch bản" + (state.normalizedScriptPath ? " và tạo file CSV mới: " + state.normalizedScriptPath : "."));
-            updateCheckProgress("Đã tạo file chuẩn hóa, đang kiểm tra đường dẫn media...", 68);
-            validateScriptSources();
-        });
+            });
     }).catch(function (err) {
         if (state.checkCancelled) return;
         addLog("warning", "Gemini chuẩn hóa thất bại, dùng dữ liệu gốc: " + err.message);
@@ -3915,12 +4038,12 @@ function renderMediaGroup(group) {
     }).join("");
 
     return '<div class="media-group ' + status + '">' +
-            '<div class="media-group-brace" aria-hidden="true"></div>' +
-            '<div class="media-group-body">' +
-                '<div class="media-group-head">🔗 Cùng 1 file · dùng ở ' + group.items.length + ' dòng: ' + rowNumbers + '</div>' +
-                rows +
-                '<div class="media-group-foot"><span class="media-check-status">' + label + '</span>' + action + '</div>' +
-            '</div>' +
+        '<div class="media-group-brace" aria-hidden="true"></div>' +
+        '<div class="media-group-body">' +
+        '<div class="media-group-head">🔗 Cùng 1 file · dùng ở ' + group.items.length + ' dòng: ' + rowNumbers + '</div>' +
+        rows +
+        '<div class="media-group-foot"><span class="media-check-status">' + label + '</span>' + action + '</div>' +
+        '</div>' +
         '</div>';
 }
 
@@ -3959,7 +4082,7 @@ function renderMediaCheck(items, isToggleRefresh) {
             '<span class="mtt-switch"><span class="mtt-knob"></span></span>' +
             '<span class="mtt-label">' + icon + ' ' + titleText + '</span>' +
             '<span class="mtt-count">' + count + '</span>' +
-        '</button>';
+            '</button>';
     }
     if (nasGroups.length > 0) {
         typeTogglesHtml += buildTypeToggleBtn("nas", "📁", "File NAS", nasGroups.length);
@@ -3974,7 +4097,7 @@ function renderMediaCheck(items, isToggleRefresh) {
         summaryHtml += '<div class="media-type-bar">' +
             '<span class="media-type-bar-label">Chọn loại file tải &amp; cắt:</span>' +
             '<div class="media-type-bar-btns">' + typeTogglesHtml + '</div>' +
-        '</div>';
+            '</div>';
     }
 
     if (envatoGroups.length > 0 && state.mediaTypeEnabled.envato !== false) {
@@ -3983,21 +4106,21 @@ function renderMediaCheck(items, isToggleRefresh) {
         var needLoginBanner = (!logged && envatoNeedDlCount > 0);
         summaryHtml += '<div class="envato-check-banner' + (needLoginBanner ? ' need-login' : '') + '">' +
             '<div class="envato-banner-info">' +
-                '<strong>🎬 Phát hiện ' + envatoGroups.length + ' video Envato</strong> (' +
-                (envatoCachedCount > 0 ? (envatoCachedCount + ' đã có trong Footage, ') : '') +
-                (envatoNeedDlCount > 0 ? ('cần tải mới ' + envatoNeedDlCount + ' video chất lượng cao nhất 4K/Original') : 'tất cả đã có sẵn trong Footage') + ')' +
-                '<span class="envato-banner-sub">' +
-                    (logged
-                        ? ('✓ Đã đăng nhập Envato (' + escapeHtml(user || 'Active') + ') · Chạy ngầm 100% + bảo vệ tài khoản')
-                        : (envatoNeedDlCount > 0
-                            ? '⚠️ Yêu cầu đăng nhập tài khoản Envato trên trình duyệt trước khi bắt đầu tải & cắt'
-                            : 'ℹ️ Tất cả video Envato trong kịch bản đã được tải sẵn trong thư mục Footage')) +
-                '</span>' +
+            '<strong>🎬 Phát hiện ' + envatoGroups.length + ' video Envato</strong> (' +
+            (envatoCachedCount > 0 ? (envatoCachedCount + ' đã có trong Footage, ') : '') +
+            (envatoNeedDlCount > 0 ? ('cần tải mới ' + envatoNeedDlCount + ' video chất lượng cao nhất 4K/Original') : 'tất cả đã có sẵn trong Footage') + ')' +
+            '<span class="envato-banner-sub">' +
+            (logged
+                ? ('✓ Đã đăng nhập Envato (' + escapeHtml(user || 'Active') + ') · Chạy ngầm 100% + bảo vệ tài khoản')
+                : (envatoNeedDlCount > 0
+                    ? '⚠️ Yêu cầu đăng nhập tài khoản Envato trên trình duyệt trước khi bắt đầu tải & cắt'
+                    : 'ℹ️ Tất cả video Envato trong kịch bản đã được tải sẵn trong thư mục Footage')) +
+            '</span>' +
             '</div>' +
             '<button class="btn-envato-action" id="btnBannerEnvatoLogin">' +
-                (logged ? '🔄 Kiểm tra / Đổi TK' : '🔑 Đăng nhập Envato') +
+            (logged ? '🔄 Kiểm tra / Đổi TK' : '🔑 Đăng nhập Envato') +
             '</button>' +
-        '</div>';
+            '</div>';
     }
 
     dom.mediaCheckSummary.innerHTML = summaryHtml;
@@ -4062,7 +4185,7 @@ function chooseMediaReplacement(items, id) {
     if (!item) return;
     var picker = document.createElement("input");
     picker.type = "file";
-    picker.accept = "video/*,.mp4,.mov,.mxf,.mts,.m4v,.avi,.wmv";
+    picker.accept = "video/*,audio/*,.mp4,.mov,.mxf,.mts,.m4v,.avi,.wmv,.mp3,.wav,.m4a,.aac,.flac,.ogg,.wma,.aif,.aiff";
     picker.style.display = "none";
     document.body.appendChild(picker);
     picker.addEventListener("change", function () {
@@ -4185,8 +4308,9 @@ function startImportProcessCore() {
     var config = {
         mainTrackIndex: 0,
         tramTrackIndex: 1,
+        voTrackIndex: 2,
         enableCopyToLocal: dom.chkCopy.checked,
-        smartTrimCopy: dom.chkSmartTrimCopy ? dom.chkSmartTrimCopy.checked : true,
+        smartTrimCopy: dom.chkSmartTrimCopy ? dom.chkSmartTrimCopy.checked : false,
         trimThresholdGB: parseFloat(dom.txtTrimThresholdGB ? dom.txtTrimThresholdGB.value : 1) || 1,
         trimPadSec: (dom.txtTrimPadSec && dom.txtTrimPadSec.value !== "" && !isNaN(parseFloat(dom.txtTrimPadSec.value))) ? Math.max(0, parseFloat(dom.txtTrimPadSec.value)) : 10,
         enableTram: true,
@@ -4212,15 +4336,15 @@ function startImportProcessCore() {
     if (config.enableCopyToLocal) startCopyMonitor();
 
     var initScript = "cep_initSession(" + toEscapedJson(JSON.stringify(config)) + "," +
-                     toEscapedJson(state.csvContent) + "," +
-                     toEscapedJson(JSON.stringify(_sessionCols())) + ")";
+        toEscapedJson(state.csvContent) + "," +
+        toEscapedJson(JSON.stringify(_sessionCols())) + ")";
     csInterface.evalScript(initScript, function (resStr) {
         try {
             var initRes = JSON.parse(resStr);
             if (initRes && initRes.footageFolderPath) {
                 state.footageFolderPath = initRes.footageFolderPath;
             }
-        } catch (eInit) {}
+        } catch (eInit) { }
         addLog("info", "Bắt đầu dựng " + state.parsedData.dataRowCount + " dòng kịch bản lên Timeline...");
 
         // AI Clip Namer: luôn bật khi có key và bật đổi tên theo số hàng
@@ -4254,7 +4378,7 @@ function startImportProcessCore() {
                         });
                         return; // Will continue inside the .then() above
                     }
-                } catch (e) {}
+                } catch (e) { }
             }
         }
         processNextRow();
@@ -4281,6 +4405,9 @@ function buildRowEvalScript(actualDataIndex, rowNumber, deferCopy, preCopiedCoun
         "   tramSource: (cols.tramSourceCol!==-1 ? r[cols.tramSourceCol] : ''), " +
         "   tramCode: (cols.tramCodeCol!==-1 ? r[cols.tramCodeCol] : ''), " +
         "   tramTime: (cols.tramTimeCol!==-1 ? r[cols.tramTimeCol] : ''), " +
+        "   voSource: (cols.voSourceCol!==undefined && cols.voSourceCol!==-1 ? r[cols.voSourceCol] : ''), " +
+        "   voCode: (cols.voCodeCol!==undefined && cols.voCodeCol!==-1 ? r[cols.voCodeCol] : ''), " +
+        "   voTime: (cols.voTimeCol!==undefined && cols.voTimeCol!==-1 ? r[cols.voTimeCol] : ''), " +
         "   labelOverride: " + toEscapedJson(state.aiClipNames[String(rowNumber)] || "") + ", " +
         "   deferCopy: " + (deferCopy ? "true" : "false") + ", " +
         "   deferTrimCopy: " + (deferTrimCopy ? "true" : "false") + ", " +
@@ -4296,7 +4423,7 @@ function buildRowEvalScript(actualDataIndex, rowNumber, deferCopy, preCopiedCoun
         "   trimmedFiles: " + toEscapedJson(state.trimmedFiles || {}) + " " +
         "}; " +
         "return cep_processSingleRow(toJson(data)); " +
-    "})()";
+        "})()";
 }
 
 function processNextRow() {
@@ -4577,7 +4704,7 @@ function finishProcess(message) {
         SidecarClient.cancel();
     }
     CopyMonitor.stop();
-    csInterface.evalScript("cep_finishSession()", function () {});
+    csInterface.evalScript("cep_finishSession()", function () { });
 
     dom.progressBarFill.style.width = "100%";
     dom.progressPercent.textContent = "100%";
@@ -4791,7 +4918,7 @@ function runCopyAndRelink() {
 
         var config = {
             footageFolderName: "Footage",
-            smartTrimCopy: dom.chkSmartTrimCopy ? dom.chkSmartTrimCopy.checked : true,
+            smartTrimCopy: dom.chkSmartTrimCopy ? dom.chkSmartTrimCopy.checked : false,
             trimThresholdGB: parseFloat(dom.txtTrimThresholdGB ? dom.txtTrimThresholdGB.value : 1) || 1,
             trimPadSec: (dom.txtTrimPadSec && dom.txtTrimPadSec.value !== "" && !isNaN(parseFloat(dom.txtTrimPadSec.value))) ? Math.max(0, parseFloat(dom.txtTrimPadSec.value)) : 10
         };
@@ -4845,7 +4972,7 @@ function runCopyAndRelink() {
             state.copiedBytes = 0;
 
             addLog("info", "Tìm thấy " + files.length + " file cần copy (" + (res.skipCount || 0) + " file đã có trong Footage/)" +
-                           (totalBytes > 0 ? (" — tổng " + formatBytes(totalBytes)) : "") + ".");
+                (totalBytes > 0 ? (" — tổng " + formatBytes(totalBytes)) : "") + ".");
             startCopyMonitor();
             // Chi bat nut Dung tu day: buoc quet Timeline o tren la mot lenh
             // ExtendScript chay lien mach, co bam cung khong cat ngang duoc.
@@ -4971,12 +5098,12 @@ function finishRelink(cancelled) {
         // Giu nguyen % dang co - keo len 100% se lam tuong la da copy het.
         dom.progressStepText.textContent = "Đã dừng Copy & Relink";
         dom.currentActionText.textContent = "Đã dừng ở file " + st.idx + "/" + st.files.length +
-                                            " — đã copy " + st.copied + " file, relink " + st.relinked + " source.";
+            " — đã copy " + st.copied + " file, relink " + st.relinked + " source.";
         addLog("info", "--- COPY & RELINK (đã dừng): copy " + st.copied + "/" + st.files.length +
-                       " file | relink " + st.relinked + " source | lỗi " + st.failed + " ---");
+            " file | relink " + st.relinked + " source | lỗi " + st.failed + " ---");
         showToast("Đã dừng Copy & Relink",
-                  "Dừng ở file " + st.idx + "/" + st.files.length + ". Bấm lại nút Copy & Relink để chạy tiếp phần còn lại.",
-                  true);
+            "Dừng ở file " + st.idx + "/" + st.files.length + ". Bấm lại nút Copy & Relink để chạy tiếp phần còn lại.",
+            true);
         state.relink = null;
         return;
     }
@@ -5128,7 +5255,7 @@ function extractCsvCell(line, colIdx) {
     while (i < line.length) {
         var c = line.charAt(i);
         if (inQ) {
-            if (c === '"' && line.charAt(i+1) === '"') { field += '"'; i += 2; continue; }
+            if (c === '"' && line.charAt(i + 1) === '"') { field += '"'; i += 2; continue; }
             if (c === '"') { inQ = false; i++; continue; }
             field += c; i++;
         } else {

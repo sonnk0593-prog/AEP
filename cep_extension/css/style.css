@@ -631,6 +631,42 @@ body {
 }
 .manual-row-label.v1 { color: #38bdf8; }
 .manual-row-label.v2 { color: #e879f9; }
+.manual-row-label.vo { color: #34d399; }
+
+.vo-mapping-block {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+.vo-toggle-label {
+    margin: 0;
+}
+
+.manual-row.vo-row {
+    border-color: rgba(52, 211, 153, 0.22);
+}
+
+.mapping-block-standalone {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+}
+
+.smart-trim-inline-block {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+.smart-trim-details {
+    display: none;
+    margin-top: 8px;
+}
+
+.smart-trim-details.visible {
+    display: block;
+}
 
 .manual-field {
     display: flex;

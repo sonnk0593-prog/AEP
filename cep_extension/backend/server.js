@@ -20,7 +20,7 @@ const urlMod = require("url");
 
 const PORT = parseInt(process.env.AIC_V3_PORT || "9395", 10);
 const HOST = "127.0.0.1";
-const VERSION = "3.1.3";
+const VERSION = "3.1.4";
 
 // ============================================================================
 // 1. TÌM CÔNG CỤ (yt-dlp, ffmpeg, ffprobe)
@@ -98,6 +98,15 @@ const PREMIERE_SUPPORTED_EXTS = {
     ".avi": true
 };
 
+const PREMIERE_SUPPORTED_AUDIO_EXTS = {
+    ".mp3": true,
+    ".wav": true,
+    ".m4a": true,
+    ".aac": true,
+    ".aif": true,
+    ".aiff": true
+};
+
 function probeMediaFile(filePath, cb) {
     if (!filePath || !fs.existsSync(filePath)) {
         return cb({ ok: false, error: "File không tồn tại: " + filePath });
@@ -106,7 +115,7 @@ function probeMediaFile(filePath, cb) {
     const ext = path.extname(filePath).toLowerCase();
 
     if (!bins.ffprobe) {
-        const extOk = !!PREMIERE_SUPPORTED_EXTS[ext];
+        const extOk = !!(PREMIERE_SUPPORTED_EXTS[ext] || PREMIERE_SUPPORTED_AUDIO_EXTS[ext]);
         return cb({
             ok: true,
             filePath: filePath,
@@ -115,6 +124,7 @@ function probeMediaFile(filePath, cb) {
             videoCodec: "unknown",
             audioCodec: "unknown",
             pixFmt: "unknown",
+            isAudioOnly: !!PREMIERE_SUPPORTED_AUDIO_EXTS[ext],
             compatibleWithPremiere: extOk,
             incompatibleReason: extOk ? "" : ("Đuôi file " + ext + " không được Premiere hỗ trợ trực tiếp")
         });
@@ -150,15 +160,16 @@ function probeMediaFile(filePath, cb) {
         const pixFmt = vStream ? String(vStream.pix_fmt || "").toLowerCase() : "";
         const width = vStream ? (parseInt(vStream.width, 10) || 0) : 0;
         const height = vStream ? (parseInt(vStream.height, 10) || 0) : 0;
-        const dur = parseFloat(fmt.duration || (vStream && vStream.duration) || "0") || 0;
+        const dur = parseFloat(fmt.duration || (vStream && vStream.duration) || (aStream && aStream.duration) || "0") || 0;
+        const isAudioOnly = (!vStream && !!aStream);
 
         let compatible = true;
         let reasons = [];
 
-        if (!vStream) {
+        if (!vStream && !aStream) {
             compatible = false;
-            reasons.push("Không tìm thấy luồng video hợp lệ");
-        } else {
+            reasons.push("Không tìm thấy luồng video hoặc âm thanh hợp lệ");
+        } else if (vStream) {
             if (vCodec === "av1" || vCodec === "vp9" || vCodec === "vp8" || vCodec === "theora") {
                 compatible = false;
                 reasons.push("Codec video " + vCodec.toUpperCase() + " không được Premiere Pro hỗ trợ");
@@ -166,14 +177,18 @@ function probeMediaFile(filePath, cb) {
                 compatible = false;
                 reasons.push("Codec video lạ (" + vCodec + ")");
             }
+            if (!PREMIERE_SUPPORTED_EXTS[ext]) {
+                compatible = false;
+                reasons.push("Định dạng vỏ container " + ext + " không được Premiere Pro hỗ trợ");
+            }
+        } else {
+            if (!PREMIERE_SUPPORTED_AUDIO_EXTS[ext]) {
+                compatible = false;
+                reasons.push("Định dạng âm thanh " + ext + " không được Premiere Pro hỗ trợ trực tiếp");
+            }
         }
 
-        if (!PREMIERE_SUPPORTED_EXTS[ext]) {
-            compatible = false;
-            reasons.push("Định dạng vỏ container " + ext + " không được Premiere Pro hỗ trợ");
-        }
-
-        if (aCodec === "opus" || aCodec === "vorbis") {
+        if (aCodec === "opus" || aCodec === "vorbis" || aCodec === "wmapro" || aCodec === "wmav2") {
             compatible = false;
             reasons.push("Codec âm thanh " + aCodec.toUpperCase() + " không được Premiere Pro hỗ trợ");
         }
@@ -188,6 +203,7 @@ function probeMediaFile(filePath, cb) {
             pixFmt: pixFmt,
             width: width,
             height: height,
+            isAudioOnly: isAudioOnly,
             compatibleWithPremiere: compatible,
             incompatibleReason: reasons.join(" + ")
         });
@@ -326,8 +342,9 @@ function ensurePremiereCompatibleWithJob(job, inputPath, targetDir, forceConvert
             if (!fs.existsSync(outFolder)) fs.mkdirSync(outFolder, { recursive: true });
         } catch (e) {}
 
-        const baseNoExt = path.basename(inputPath, path.extname(inputPath)).replace(/_h264$/i, "");
-        const outPath = path.join(outFolder, baseNoExt + "_h264.mp4");
+        const isAudioOnly = !!(probeRes && probeRes.isAudioOnly);
+        const baseNoExt = path.basename(inputPath, path.extname(inputPath)).replace(/_(h264|aac)$/i, "");
+        const outPath = path.join(outFolder, baseNoExt + (isAudioOnly ? "_aac.m4a" : "_h264.mp4"));
 
         try {
             if (outPath.toLowerCase() !== inputPath.toLowerCase() && fs.existsSync(outPath) && fs.statSync(outPath).size > 10000) {
@@ -339,9 +356,9 @@ function ensurePremiereCompatibleWithJob(job, inputPath, targetDir, forceConvert
                             cachedConvert: true,
                             filePath: outPath,
                             durationSec: reProbe.durationSec || probeRes.durationSec || 0,
-                            videoCodec: "h264",
-                            originalVideoCodec: (probeRes && probeRes.videoCodec) || "unknown",
-                            reason: probeRes.incompatibleReason || "Đã dùng bản H.264 có sẵn"
+                            videoCodec: isAudioOnly ? "" : "h264",
+                            originalVideoCodec: (probeRes && probeRes.videoCodec) || (probeRes && probeRes.audioCodec) || "unknown",
+                            reason: probeRes.incompatibleReason || "Đã dùng bản tương thích có sẵn"
                         });
                     }
                     runFfmpegConvert();
@@ -352,16 +369,17 @@ function ensurePremiereCompatibleWithJob(job, inputPath, targetDir, forceConvert
         runFfmpegConvert();
 
         function runFfmpegConvert() {
-            const tempOutPath = path.join(outFolder, baseNoExt + "_converting_" + Date.now() + ".mp4");
+            const convExt = isAudioOnly ? ".m4a" : ".mp4";
+            const tempOutPath = path.join(outFolder, baseNoExt + "_converting_" + Date.now() + convExt);
             const totalDurSec = (probeRes && probeRes.durationSec > 0) ? probeRes.durationSec : 0;
-            const canCopyVideo = (!forceConvert && probeRes && probeRes.videoCodec === "h264" && (!probeRes.pixFmt || probeRes.pixFmt.indexOf("10") === -1));
+            const canCopyVideo = (!isAudioOnly && !forceConvert && probeRes && probeRes.videoCodec === "h264" && (!probeRes.pixFmt || probeRes.pixFmt.indexOf("10") === -1));
 
             const reasonText = (probeRes && probeRes.incompatibleReason)
                 ? probeRes.incompatibleReason
-                : "Chuyển đổi sang H.264 MP4 cho Premiere Pro";
+                : (isAudioOnly ? "Chuyển đổi âm thanh sang AAC M4A cho Premiere Pro" : "Chuyển đổi sang H.264 MP4 cho Premiere Pro");
 
             job.stage = "convert";
-            setJobStatus(job, "running", "🔄 Convert H.264: " + path.basename(inputPath) + " (" + reasonText + ")");
+            setJobStatus(job, "running", "🔄 Convert: " + path.basename(inputPath) + " (" + reasonText + ")");
             job.percent = 0;
 
             function spawnFfmpegWithEncoder(vEncoderArgs, onFfmpegDone) {
@@ -433,7 +451,7 @@ function ensurePremiereCompatibleWithJob(job, inputPath, targetDir, forceConvert
             }
 
             const copyArgs = ["-c:v", "copy"];
-            const cpuArgs = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"];
+            const cpuArgs = isAudioOnly ? ["-vn"] : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"];
 
             const primaryArgs = canCopyVideo ? copyArgs : cpuArgs;
             spawnFfmpegWithEncoder(primaryArgs, (err1) => {
@@ -452,7 +470,7 @@ function ensurePremiereCompatibleWithJob(job, inputPath, targetDir, forceConvert
             function finalizeConvertedFile() {
                 try {
                     const finalDest = (outPath.toLowerCase() === inputPath.toLowerCase())
-                        ? path.join(outFolder, baseNoExt + "_premiere_h264.mp4")
+                        ? path.join(outFolder, baseNoExt + (isAudioOnly ? "_premiere_aac.m4a" : "_premiere_h264.mp4"))
                         : outPath;
                     if (fs.existsSync(finalDest)) {
                         try { fs.unlinkSync(finalDest); } catch (eRm) {}
@@ -832,8 +850,9 @@ function runTrimCopyJob(job, opts) {
 
         const origExt = path.extname(srcPath) || ".mp4";
         const baseNoExt = path.basename(srcPath, origExt);
+        const isAudioSrc = !!(probeRes && probeRes.isAudioOnly);
         const canStreamCopy = !!(probeRes && probeRes.ok && probeRes.compatibleWithPremiere);
-        const outExt = canStreamCopy ? origExt : ".mp4";
+        const outExt = canStreamCopy ? origExt : (isAudioSrc ? ".m4a" : ".mp4");
 
         const segFileName = baseNoExt + "_cut_" + fmtSecTag(reqInSec) + "_" + fmtSecTag(reqOutSec) + "_pad" + Math.round(padSec) + "s" + outExt;
         const destPath = path.join(footageDir, segFileName);
@@ -865,9 +884,9 @@ function runTrimCopyJob(job, opts) {
             }
         } catch (eMeta) {}
 
-        findKeyframeBefore(srcPath, canStreamCopy ? targetStart : 0, (kfStartSec) => {
+        findKeyframeBefore(srcPath, (canStreamCopy && !isAudioSrc) ? targetStart : 0, (kfStartSec) => {
             if (job.state === "cancelled") return;
-            const actualStartSec = canStreamCopy ? kfStartSec : targetStart;
+            const actualStartSec = (canStreamCopy && !isAudioSrc) ? kfStartSec : targetStart;
             const cutDuration = Math.max(0.5, targetEnd - actualStartSec);
             const tempOutPath = path.join(footageDir, baseNoExt + "_trimming_" + Date.now() + "_" + Math.floor(Math.random() * 10000) + outExt);
 
@@ -885,7 +904,13 @@ function runTrimCopyJob(job, opts) {
                     "-t", durToUse.toFixed(3),
                     "-i", srcPath
                 ];
-                if (useStreamCopy) {
+                if (isAudioSrc) {
+                    if (useStreamCopy) {
+                        args.push("-vn", "-map", "0:a:0", "-c:a", "copy", "-avoid_negative_ts", "make_zero");
+                    } else {
+                        args.push("-vn", "-map", "0:a:0", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000", "-movflags", "+faststart");
+                    }
+                } else if (useStreamCopy) {
                     args.push("-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-avoid_negative_ts", "make_zero");
                 } else {
                     args.push(

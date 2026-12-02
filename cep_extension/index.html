@@ -48,6 +48,85 @@
             </div>
         </div>
 
+        <!-- Quick Options Card (Standalone) -->
+        <div id="quickOptionsCard" class="card config-card">
+            <div class="config-header">
+                <div class="card-title" style="margin-bottom: 0;">🎛️ Tuỳ chọn nhanh</div>
+                <button id="quickOptionsToggle" class="tab-toggle-btn" type="button" title="Thu gọn">Thu gọn</button>
+            </div>
+            <div id="quickOptionsBody" class="config-body">
+                <!-- Nhận diện cột: tự động / thủ công -->
+                <div class="mapping-block mapping-block-standalone">
+                    <div class="mapping-head">
+                        <span class="mapping-title">Nhận diện cột</span>
+                        <div class="seg-group">
+                            <button id="btnColAuto" class="seg-btn active" type="button">Tự động</button>
+                            <button id="btnColManual" class="seg-btn" type="button">Thủ công</button>
+                        </div>
+                    </div>
+
+                    <div id="manualCols" class="manual-cols">
+                        <div class="manual-row">
+                            <span class="manual-row-label v1">Source chính (V1)</span>
+                            <label class="manual-field">Folder <select id="selMainFolder" class="col-select"></select></label>
+                            <label class="manual-field">Tên file <select id="selMainCode" class="col-select"></select></label>
+                            <label class="manual-field">Timecode <select id="selMainTime" class="col-select"></select></label>
+                        </div>
+                        <div class="manual-row">
+                            <span class="manual-row-label v2">Source trám (V2)</span>
+                            <label class="manual-field">Folder <select id="selTramFolder" class="col-select"></select></label>
+                            <label class="manual-field">Tên file <select id="selTramCode" class="col-select"></select></label>
+                            <label class="manual-field">Timecode <select id="selTramTime" class="col-select"></select></label>
+                        </div>
+                        <div class="manual-hint">
+                            Chọn theo tên cột trên Google Sheet (A, B, C…). Để <strong>—</strong> nghĩa là không có cột đó:
+                            Folder trống = ô Tên file đã chứa đường dẫn đầy đủ; Timecode trống = lấy 5 giây giữa video.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="vo-mapping-block">
+                    <label class="checkbox-label vo-toggle-label">
+                        <input type="checkbox" id="chkVoiceOff">
+                        <span class="mapping-title">🎙️ Nhận diện Source Voice Off (A3 · Chọn cột thủ công)</span>
+                    </label>
+                    <div id="voColsRow" class="manual-cols">
+                        <div class="manual-row vo-row">
+                            <span class="manual-row-label vo">Source Voice Off (A3 — chỉ lấy tiếng)</span>
+                            <label class="manual-field">Folder <select id="selVoFolder" class="col-select"></select></label>
+                            <label class="manual-field">Tên file <select id="selVoCode" class="col-select"></select></label>
+                            <label class="manual-field">Timecode <select id="selVoTime" class="col-select"></select></label>
+                        </div>
+                        <div class="manual-hint">
+                            Chọn cột cho Voice Off (dùng được cả khi V1/V2 để Tự động hoặc Thủ công). Chỉ chèn tiếng vào <strong>Track A3</strong>, tên clip <code>Số dòng_VO_...</code>; nếu dòng không có V1 thì Source trám (V2) tự khớp theo độ dài VO.
+                        </div>
+                    </div>
+                </div>
+
+                <div id="smartTrimBlock" class="smart-trim-inline-block">
+                    <label class="checkbox-label vo-toggle-label">
+                        <input type="checkbox" id="chkSmartTrimCopy">
+                        <span class="mapping-title">✂️ Copy cắt gọn theo Timecode (File nặng)</span>
+                    </label>
+                    <div id="smartTrimDetails" class="smart-trim-details">
+                        <div class="auto-timecode-section">
+                            <div class="auto-timecode-option">
+                                <span>File nặng trên</span>
+                                <input type="number" id="txtTrimThresholdGB" class="num-input" value="1" min="0.1" max="100" step="0.1" style="width: 52px;">
+                                <span>GB → chỉ cắt đoạn dùng</span>
+                            </div>
+                            <div class="auto-timecode-option" style="margin-top: 6px;">
+                                <span>Trừ hao đầu &amp; đuôi ±</span>
+                                <input type="number" id="txtTrimPadSec" class="num-input" value="10" min="0" max="300" step="1" style="width: 52px;">
+                                <span>giây quanh đoạn cắt</span>
+                            </div>
+                        </div>
+                        <div class="auto-timecode-note">💡 File dưới mức GB này sẽ copy cả file (dùng lại nếu trùng). File lớn hơn sẽ tách thành từng đoạn riêng đã cộng trừ hao ± giây đầu/đuôi.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Configuration Options -->
         <div id="configCard" class="card config-card collapsed">
             <div class="config-header">
@@ -60,27 +139,6 @@
                         <input type="checkbox" id="chkCopy">
                         <span>Copy file về Footage/</span>
                     </label>
-                </div>
-                <div id="smartTrimBlock" class="auto-timecode-block" style="margin-top: 8px; margin-bottom: 10px;">
-                    <div class="auto-timecode-head">
-                        <label class="checkbox-label" style="margin: 0; cursor: pointer;">
-                            <input type="checkbox" id="chkSmartTrimCopy" checked>
-                            <span class="mapping-title">✂️ Copy cắt gọn theo Timecode (File nặng)</span>
-                        </label>
-                    </div>
-                    <div class="auto-timecode-section">
-                        <div class="auto-timecode-option">
-                            <span>File nặng trên</span>
-                            <input type="number" id="txtTrimThresholdGB" class="num-input" value="1" min="0.1" max="100" step="0.1" style="width: 52px;">
-                            <span>GB → chỉ cắt đoạn dùng</span>
-                        </div>
-                        <div class="auto-timecode-option" style="margin-top: 6px;">
-                            <span>Trừ hao đầu &amp; đuôi ±</span>
-                            <input type="number" id="txtTrimPadSec" class="num-input" value="10" min="0" max="300" step="1" style="width: 52px;">
-                            <span>giây quanh đoạn cắt</span>
-                        </div>
-                    </div>
-                    <div class="auto-timecode-note">💡 File dưới mức GB này sẽ copy cả file (dùng lại nếu trùng). File lớn hơn sẽ tách thành từng đoạn riêng đã cộng trừ hao ± giây đầu/đuôi.</div>
                 </div>
                 <input type="number" id="txtDefaultSec" value="5" hidden>
                 <input type="checkbox" id="chkTram" checked hidden>
@@ -140,36 +198,6 @@
                 </div>
                 <!-- Luôn bật, không hiển thị: đổi tên clip theo số hàng -->
                 <input type="checkbox" id="chkLabel" checked hidden>
-
-                <!-- Nhận diện cột: tự động / thủ công -->
-                <div class="mapping-block">
-                    <div class="mapping-head">
-                        <span class="mapping-title">Nhận diện cột</span>
-                        <div class="seg-group">
-                            <button id="btnColAuto" class="seg-btn active" type="button">Tự động</button>
-                            <button id="btnColManual" class="seg-btn" type="button">Thủ công</button>
-                        </div>
-                    </div>
-
-                    <div id="manualCols" class="manual-cols">
-                        <div class="manual-row">
-                            <span class="manual-row-label v1">Source chính (V1)</span>
-                            <label class="manual-field">Folder <select id="selMainFolder" class="col-select"></select></label>
-                            <label class="manual-field">Tên file <select id="selMainCode" class="col-select"></select></label>
-                            <label class="manual-field">Timecode <select id="selMainTime" class="col-select"></select></label>
-                        </div>
-                        <div class="manual-row">
-                            <span class="manual-row-label v2">Source trám (V2)</span>
-                            <label class="manual-field">Folder <select id="selTramFolder" class="col-select"></select></label>
-                            <label class="manual-field">Tên file <select id="selTramCode" class="col-select"></select></label>
-                            <label class="manual-field">Timecode <select id="selTramTime" class="col-select"></select></label>
-                        </div>
-                        <div class="manual-hint">
-                            Chọn theo tên cột trên Google Sheet (A, B, C…). Để <strong>—</strong> nghĩa là không có cột đó:
-                            Folder trống = ô Tên file đã chứa đường dẫn đầy đủ; Timecode trống = lấy 5 giây giữa video.
-                        </div>
-                    </div>
-                </div>
             </div>
         </div>
 
@@ -241,7 +269,7 @@
             <div class="stats-grid">
                 <div class="stat-box">
                     <div id="statClips" class="stat-val val-success">0</div>
-                    <div class="stat-lbl">Clip V1/V2</div>
+                    <div class="stat-lbl">Clip V1/V2/VO</div>
                 </div>
                 <div class="stat-box">
                     <div id="statCopied" class="stat-val">0</div>
@@ -327,6 +355,8 @@
                 <button id="btnChangelogClose" class="btn-ai-modal-close" title="Đóng">✕</button>
             </div>
             <div class="changelog-list">
+                <div>- <strong>Tách tab Tuỳ chọn nhanh &amp; mặc định tắt Copy cắt gọn file nặng:</strong> Đưa <strong>Nhận diện cột</strong>, <strong>Nhận diện Source Voice Off (A3)</strong> và <strong>Copy cắt gọn theo Timecode (File nặng)</strong> ra tab <strong>Tuỳ chọn nhanh</strong> riêng bên ngoài Cấu hình dựng; tính năng Copy cắt gọn file nặng mặc định được tắt sẵn</div>
+                <div>- <strong>Source Voice Off (Chỉ lấy tiếng vào Track A3):</strong> Tùy chọn chọn cột thủ công cho Source Voice Off (Folder / Tên file / Timecode) hoạt động độc lập với chế độ Tự động hoặc Thủ công của V1/V2. Tự động tìm file, tải link, cắt theo timecode như Source chính nhưng chỉ lấy tiếng đưa vào <code>Track A3</code> với tên <code>Số dòng_VO_...</code>, đồng thời tự khớp thời lượng Source trám (V2) theo độ dài Voice Off khi dòng không có V1</div>
                 <div>- <strong>Copy cắt gọn theo Timecode (Smart Trim Copy cho file nặng):</strong> Tùy chọn tự động kiểm tra dung lượng file nguồn khi copy về <code>Footage/</code>: file dưới <strong>X GB</strong> (mặc định <code>1 GB</code>) sẽ copy nguyên file (và dùng lại nếu lặp nhiều dòng); file nặng trên <strong>X GB</strong> sẽ chỉ cắt lấy đúng đoạn video theo kịch bản timecode cộng trừ hao <strong>± Y giây</strong> đầu &amp; đuôi (mặc định <code>± 10s</code>) bằng FFmpeg Keyframe Stream Copy siêu tốc, giữ nguyên điểm cắt chính xác trên Timeline</div>
                 <div>- <strong>Kiến trúc Sidecar Pro V3 (Độc lập 100% với bản V2):</strong> Toàn bộ việc tải YouTube, kiểm tra &amp; convert codec được tách sang <strong>Sidecar Backend Server</strong> chạy ngầm ngoài CEP (<code>127.0.0.1:9395</code>). Có thể mở và dùng song song cả bản V2 lẫn V3 trong Premiere Pro mà không xung đột</div>
                 <div>- <strong>Tự động Convert Codec sang H.264 MP4 chuẩn Premiere:</strong> Mọi video tải từ YouTube (AV1 <code>av01</code>, VP9 <code>vp09</code>, Opus, <code>.webm</code>, <code>.mkv</code>), Envato (ProRes/MOV lạ) hoặc file NAS bị Premiere từ chối import đều được tự động kiểm tra bằng <code>ffprobe</code> và convert/remux siêu tốc bằng <code>ffmpeg</code> sang <code>H.264 (avc1 yuv420p) + AAC .mp4</code> có thanh tiến độ 0–100% thời gian thực</div>
