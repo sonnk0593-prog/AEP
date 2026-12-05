@@ -1,4 +1,4 @@
-$.global.AIC_V3 = (function () {
+﻿$.global.AIC_V3 = (function () {
     /*
         hostscript.jsx - Backend ExtendScript for Premiere Pro CEP Extension
         Auto Import & Cut V2
